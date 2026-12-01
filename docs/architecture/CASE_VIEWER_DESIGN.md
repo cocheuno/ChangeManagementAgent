@@ -111,8 +111,14 @@ Steps 1 to 3 are enough for a first class session. Live mode is last on purpose:
 
 Editing anything, running or stopping agents from the viewer, production data, and dashboards of aggregate metrics. The metrics report in Phase 6 covers totals; this tool is about following one case.
 
-## Open questions
+## Decisions by the owner (2026-12-01)
 
-1. Should it run from a single file opened in a browser, with no server, so it works on any classroom machine?
-2. Should students be able to open case files themselves after class, or is it instructor-only?
-3. Which scenarios matter most for the first session, if not E02, E08, E09 and the E06 decoy?
+1. **One file in a browser, no server.** The viewer is a single HTML file. The instructor opens it and loads a case file from disk. It makes no network requests, so it works on any classroom machine.
+2. **Instructor only.** Case files and the viewer are not distributed to students.
+3. **No fixed scenario order.** The first case file is whichever accepted scenario is available. The lesson plan above is one suggestion, not a requirement.
+
+Consequences for the build:
+
+- Live mode (step 6) cannot read ServiceNow from a file opened in a browser. It is dropped unless a later decision allows a small local helper. The exporter, run from the command line after a scenario, remains the only thing that reads ServiceNow.
+- The "compare" view loads two case files chosen from disk.
+- All libraries are inlined in the one file, so it works offline.
