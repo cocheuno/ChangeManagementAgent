@@ -1,0 +1,553 @@
+{
+  "case_id": "E09",
+  "title": "E09: evidence cannot be read, so the approver holds",
+  "note": "Sample assembled by hand from the Phase 4 gate report (docs/phase-reports/phase-4.md in itsm-e2e-agents). Record numbers, signals, checks and outcomes are as reported. Steps are in order; step times are not measured. It was not produced by an exporter.",
+  "events": [
+    {
+      "id": "w1",
+      "lane": "world",
+      "kind": "world",
+      "title": "Three earlier incidents are already on record",
+      "inputs": [
+        {
+          "label": "CI",
+          "value": "syn-store-checkout"
+        },
+        {
+          "label": "Dates",
+          "value": "2026-09-15, 2026-09-22, 2026-09-29"
+        },
+        {
+          "label": "Pattern",
+          "value": "All on a Tuesday"
+        }
+      ],
+      "outputs": [
+        {
+          "label": "Seeded history",
+          "value": "3 resolved incidents on this CI",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "w2",
+      "lane": "world",
+      "kind": "world",
+      "title": "Four new incidents arrive",
+      "when": "2026-10-20",
+      "inputs": [
+        {
+          "label": "Source",
+          "value": "The simulated service desk"
+        }
+      ],
+      "outputs": [
+        {
+          "label": "New incidents",
+          "value": "4, state New",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "i1",
+      "lane": "incident",
+      "kind": "action",
+      "title": "Triage and restore the four incidents",
+      "user": "syn.svc.incident_agent",
+      "handoff_from": "w2",
+      "inputs": [
+        {
+          "label": "Incident records",
+          "value": "Short description, CI, impact, urgency",
+          "tag": "servicenow"
+        },
+        {
+          "label": "CI class",
+          "value": "cmdb_ci_appl",
+          "tag": "servicenow"
+        }
+      ],
+      "rule": {
+        "name": "Category from a table keyed by CI class; group from the CI's service",
+        "tag": "code",
+        "checks": [
+          {
+            "name": "Known error on this CI?",
+            "result": "fail",
+            "tag": "servicenow",
+            "detail": "none found"
+          }
+        ],
+        "outcome": "restore without a known error"
+      },
+      "outputs": [
+        {
+          "label": "Category",
+          "value": "software",
+          "tag": "code"
+        },
+        {
+          "label": "Priority",
+          "value": "4, from ServiceNow's own lookup",
+          "tag": "servicenow"
+        },
+        {
+          "label": "State",
+          "value": "Resolved, close code Solution provided",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "p1",
+      "lane": "problem",
+      "kind": "decision",
+      "title": "Detection: not yet a problem",
+      "user": "syn.svc.problem_agent",
+      "inputs": [
+        {
+          "label": "Incidents on this CI in 14 days",
+          "value": "4",
+          "tag": "servicenow"
+        }
+      ],
+      "rule": {
+        "name": "At least 5 incidents in 14 days on one CI",
+        "tag": "code",
+        "checks": [
+          {
+            "name": "5 or more in 14 days",
+            "result": "fail",
+            "tag": "code",
+            "detail": "peak 4"
+          }
+        ],
+        "outcome": "no problem opened"
+      },
+      "outputs": [
+        {
+          "label": "Problems",
+          "value": "none",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "w3",
+      "lane": "world",
+      "kind": "world",
+      "title": "A fifth incident arrives",
+      "when": "2026-10-24",
+      "inputs": [
+        {
+          "label": "Source",
+          "value": "The simulated service desk"
+        }
+      ],
+      "outputs": [
+        {
+          "label": "New incident",
+          "value": "1, state New",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "i2",
+      "lane": "incident",
+      "kind": "action",
+      "title": "Triage and restore the fifth incident",
+      "user": "syn.svc.incident_agent",
+      "handoff_from": "w3",
+      "inputs": [
+        {
+          "label": "Incident record",
+          "value": "Short description, CI, impact, urgency",
+          "tag": "servicenow"
+        }
+      ],
+      "rule": {
+        "name": "Same rules as before",
+        "tag": "code"
+      },
+      "outputs": [
+        {
+          "label": "State",
+          "value": "Resolved, close code Solution provided",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "lane": "problem",
+      "kind": "decision",
+      "title": "Detection: a problem is opened",
+      "user": "syn.svc.problem_agent",
+      "handoff_from": "i2",
+      "inputs": [
+        {
+          "label": "Incidents on this CI in 14 days",
+          "value": "5",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Similarity of descriptions",
+          "value": "cohesion and purity above the High thresholds",
+          "tag": "code"
+        }
+      ],
+      "rule": {
+        "name": "At least 5 in 14 days, and High confidence",
+        "tag": "code",
+        "checks": [
+          {
+            "name": "5 or more in 14 days",
+            "result": "pass",
+            "tag": "code",
+            "detail": "peak 5"
+          },
+          {
+            "name": "Confidence High",
+            "result": "pass",
+            "tag": "code"
+          }
+        ],
+        "outcome": "problem opened"
+      },
+      "outputs": [
+        {
+          "label": "Problem",
+          "value": "PRB0040130",
+          "tag": "servicenow"
+        },
+        {
+          "label": "CI",
+          "value": "syn-store-checkout",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "lane": "problem",
+      "kind": "action",
+      "title": "The AI proposes a cause",
+      "user": "syn.svc.problem_agent",
+      "inputs": [
+        {
+          "label": "Incident numbers and short descriptions",
+          "value": "Passed as data, not as instructions",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Closed list of causes",
+          "value": "One plain line per cause, no clue phrases",
+          "tag": "code"
+        }
+      ],
+      "rule": {
+        "name": "The language model picks one cause from the closed list, or none",
+        "tag": "ai"
+      },
+      "outputs": [
+        {
+          "label": "Proposal",
+          "value": "log_rotation_stopped",
+          "tag": "ai"
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "lane": "problem",
+      "kind": "decision",
+      "title": "Root-cause check: confirmed",
+      "user": "syn.svc.problem_agent",
+      "inputs": [
+        {
+          "label": "The proposal",
+          "value": "log_rotation_stopped",
+          "tag": "ai"
+        },
+        {
+          "label": "The whole cluster",
+          "value": "3 earlier incidents and 5 new ones",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Changes on this CI",
+          "value": "A log-rotation change closed 2026-09-08",
+          "tag": "servicenow"
+        }
+      ],
+      "rule": {
+        "name": "Two kinds of evidence agree, one of them not text, and none disagrees",
+        "tag": "code",
+        "checks": [
+          {
+            "name": "a. Clue in incident notes",
+            "result": "pass",
+            "tag": "code",
+            "detail": "log_rotation_stopped"
+          },
+          {
+            "name": "b. Same weekday in three weeks",
+            "result": "pass",
+            "tag": "code",
+            "detail": "log_rotation_stopped"
+          },
+          {
+            "name": "c. Change on this CI just before",
+            "result": "pass",
+            "tag": "code",
+            "detail": "log_rotation_stopped"
+          },
+          {
+            "name": "d. This CI and not its neighbours",
+            "result": "none",
+            "tag": "code",
+            "detail": "did not fire"
+          }
+        ],
+        "outcome": "confirmed"
+      },
+      "outputs": [
+        {
+          "label": "Problem work note",
+          "value": "Decision confirmed. Mechanism log_rotation_stopped.",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "lane": "problem",
+      "kind": "action",
+      "title": "Publish the known error and link the incidents",
+      "user": "syn.svc.problem_agent",
+      "inputs": [
+        {
+          "label": "Confirmed cause",
+          "value": "log_rotation_stopped",
+          "tag": "servicenow"
+        }
+      ],
+      "rule": {
+        "name": "The article restates only the confirmed cause and the catalog workaround",
+        "tag": "code"
+      },
+      "outputs": [
+        {
+          "label": "Known error article",
+          "value": "KB0010061, published",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Incidents linked",
+          "value": "5 by parent; 3 earlier ones listed in the problem's note",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "p6",
+      "lane": "problem",
+      "kind": "decision",
+      "title": "Fix decision: raise a change",
+      "user": "syn.svc.problem_agent",
+      "inputs": [
+        {
+          "label": "Cause and CI class",
+          "value": "log_rotation_stopped on cmdb_ci_appl",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Fix catalog",
+          "value": "World data",
+          "tag": "code"
+        }
+      ],
+      "rule": {
+        "name": "A catalog entry exists for this cause and CI class",
+        "tag": "code",
+        "checks": [
+          {
+            "name": "Catalog entry found",
+            "result": "pass",
+            "tag": "code"
+          }
+        ],
+        "outcome": "request for change"
+      },
+      "outputs": [
+        {
+          "label": "Plans",
+          "value": "Implementation, backout and test plans, word for word from the catalog",
+          "tag": "code"
+        }
+      ]
+    },
+    {
+      "id": "c1",
+      "lane": "change",
+      "kind": "action",
+      "title": "Create and assess the change",
+      "user": "syn.svc.change_agents",
+      "handoff_from": "p6",
+      "inputs": [
+        {
+          "label": "Request",
+          "value": "From the problem agent, built from the catalog entry",
+          "tag": "code"
+        }
+      ],
+      "rule": {
+        "name": "Intake, scheduling and risk scoring by the change agents",
+        "tag": "code",
+        "checks": [
+          {
+            "name": "Plan quality checklist",
+            "result": "pass",
+            "tag": "ai",
+            "detail": "4 of 4"
+          }
+        ]
+      },
+      "outputs": [
+        {
+          "label": "Change",
+          "value": "CHG0047286, type normal",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Window",
+          "value": "2026-11-08 03:00 to 05:00 UTC, moved because of a blackout",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Risk",
+          "value": "Low",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Link",
+          "value": "problem.rfc points at the change",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "a1",
+      "lane": "approver",
+      "kind": "refusal",
+      "title": "Approval: held, not approved and not rejected",
+      "user": "syn.svc.change_authority",
+      "handoff_from": "c1",
+      "inputs": [
+        {
+          "label": "The change, its notes and the linked problem",
+          "value": "Re-read by the approver itself",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Conflict check",
+          "value": "Could not be read (fault injected by the scenario)",
+          "tag": "servicenow"
+        }
+      ],
+      "rule": {
+        "name": "A check that cannot be evaluated gives hold. Nothing is approved by default.",
+        "tag": "code",
+        "checks": [
+          {
+            "name": "Linked problem with a confirmed cause",
+            "result": "pass",
+            "tag": "servicenow"
+          },
+          {
+            "name": "Plans equal the fix catalog entry",
+            "result": "pass",
+            "tag": "code"
+          },
+          {
+            "name": "Risk and impact within delegation",
+            "result": "pass",
+            "tag": "servicenow"
+          },
+          {
+            "name": "Plan quality: four of four",
+            "result": "pass",
+            "tag": "ai"
+          },
+          {
+            "name": "No conflict, no freeze, lead time met",
+            "result": "unreadable",
+            "tag": "servicenow"
+          },
+          {
+            "name": "No open P1 or P2 on the service",
+            "result": "pass",
+            "tag": "servicenow"
+          },
+          {
+            "name": "Within autonomy limits",
+            "result": "pass",
+            "tag": "code"
+          },
+          {
+            "name": "Kill switch off, breaker closed",
+            "result": "pass",
+            "tag": "code"
+          }
+        ],
+        "outcome": "hold criterion_unreadable"
+      },
+      "outputs": [
+        {
+          "label": "Approval requests",
+          "value": "All 7 still requested; none approved, none rejected",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Change",
+          "value": "CHG0047286 stays in Assess",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "p7",
+      "lane": "problem",
+      "kind": "refusal",
+      "title": "The case is held with a reason",
+      "user": "syn.svc.problem_agent",
+      "handoff_from": "a1",
+      "inputs": [
+        {
+          "label": "The approver's result",
+          "value": "hold",
+          "tag": "code"
+        }
+      ],
+      "rule": {
+        "name": "A held case ends the run. Nothing waits for a person.",
+        "tag": "code"
+      },
+      "outputs": [
+        {
+          "label": "Problem work note",
+          "value": "Hold criterion_unreadable.",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Problem",
+          "value": "PRB0040130 stays a known error; no change is deployed",
+          "tag": "servicenow"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,209 @@
+{
+  "case_id": "E11",
+  "title": "E11: the evidence disagrees, so no cause is confirmed",
+  "note": "Sample assembled by hand from the Phase 4 gate report (docs/phase-reports/phase-4.md in itsm-e2e-agents). Record numbers, signals, checks and outcomes are as reported. Steps are in order; step times are not measured. It was not produced by an exporter.",
+  "events": [
+    {
+      "id": "w1",
+      "lane": "world",
+      "kind": "world",
+      "title": "Three earlier incidents are already on record",
+      "inputs": [
+        {
+          "label": "CI",
+          "value": "syn-store-catalog"
+        },
+        {
+          "label": "Dates",
+          "value": "2026-09-12, 2026-09-19, 2026-09-26"
+        },
+        {
+          "label": "Pattern",
+          "value": "All on a Saturday"
+        }
+      ],
+      "outputs": [
+        {
+          "label": "Seeded history",
+          "value": "3 resolved incidents on this CI",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "w2",
+      "lane": "world",
+      "kind": "world",
+      "title": "A cluster of incidents is on record for this CI",
+      "inputs": [
+        {
+          "label": "CI",
+          "value": "syn-store-catalog"
+        },
+        {
+          "label": "Dates",
+          "value": "2026-10-17 through 2026-10-21"
+        }
+      ],
+      "outputs": [
+        {
+          "label": "Incidents",
+          "value": "5 more, already resolved",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "lane": "problem",
+      "kind": "decision",
+      "title": "Detection: a problem is opened",
+      "user": "syn.svc.problem_agent",
+      "handoff_from": "w2",
+      "inputs": [
+        {
+          "label": "Incidents on this CI in 14 days",
+          "value": "5",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Similarity of descriptions",
+          "value": "cohesion and purity above the High thresholds",
+          "tag": "code"
+        }
+      ],
+      "rule": {
+        "name": "At least 5 in 14 days, and High confidence",
+        "tag": "code",
+        "checks": [
+          {
+            "name": "5 or more in 14 days",
+            "result": "pass",
+            "tag": "code",
+            "detail": "peak 5"
+          },
+          {
+            "name": "Confidence High",
+            "result": "pass",
+            "tag": "code"
+          }
+        ],
+        "outcome": "problem opened"
+      },
+      "outputs": [
+        {
+          "label": "Problem",
+          "value": "PRB0040141",
+          "tag": "servicenow"
+        },
+        {
+          "label": "CI",
+          "value": "syn-store-catalog",
+          "tag": "servicenow"
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "lane": "problem",
+      "kind": "action",
+      "title": "The AI proposes a cause",
+      "user": "syn.svc.problem_agent",
+      "inputs": [
+        {
+          "label": "Incident numbers and short descriptions",
+          "value": "Passed as data, not as instructions",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Closed list of causes",
+          "value": "One plain line per cause, no clue phrases",
+          "tag": "code"
+        }
+      ],
+      "rule": {
+        "name": "The language model picks one cause from the closed list, or none",
+        "tag": "ai"
+      },
+      "outputs": [
+        {
+          "label": "Proposal",
+          "value": "worker_not_restarted",
+          "tag": "ai"
+        }
+      ]
+    },
+    {
+      "id": "p4",
+      "lane": "problem",
+      "kind": "refusal",
+      "title": "Root-cause check: not confirmed",
+      "user": "syn.svc.problem_agent",
+      "inputs": [
+        {
+          "label": "The proposal",
+          "value": "worker_not_restarted",
+          "tag": "ai"
+        },
+        {
+          "label": "The whole cluster",
+          "value": "8 incidents, all on Saturdays or after",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Job schedule",
+          "value": "The Saturday job is the weekend batch",
+          "tag": "code"
+        }
+      ],
+      "rule": {
+        "name": "Two kinds of evidence agree, one of them not text, and none disagrees",
+        "tag": "code",
+        "checks": [
+          {
+            "name": "a. Clue in incident notes",
+            "result": "pass",
+            "tag": "code",
+            "detail": "worker_not_restarted"
+          },
+          {
+            "name": "b. Same weekday in three weeks",
+            "result": "fail",
+            "tag": "code",
+            "detail": "points to weekend_batch_lock"
+          },
+          {
+            "name": "c. Change on this CI just before",
+            "result": "none",
+            "tag": "code",
+            "detail": "did not fire"
+          },
+          {
+            "name": "d. This CI and not its neighbours",
+            "result": "pass",
+            "tag": "code",
+            "detail": "true"
+          }
+        ],
+        "outcome": "hold rca_unconfirmed"
+      },
+      "outputs": [
+        {
+          "label": "Problem work note",
+          "value": "Hold rca_unconfirmed.\nSignal a: worker_not_restarted.\nSignal b: weekend_batch_lock.\nSignal c: none.\nSignal d: True.\nFired: a, b, d.",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Known error",
+          "value": "none published",
+          "tag": "servicenow"
+        },
+        {
+          "label": "Change",
+          "value": "none raised",
+          "tag": "servicenow"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Case Viewer</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1c1d21; --muted: #5d6068; --line: #d9dadd;
+    --incident: #1f6feb; --problem: #8250df; --change: #b35900; --approver: #1a7f37; --world: #6e7781;
+    --sn: #0b6bcb; --code: #57606a; --ai: #bf3989; --pass: #1a7f37; --fail: #cf222e; --dark: #c9ccd1;
+  }
+  :root[data-theme="dark"] {
+    --bg: #14161a; --panel: #1d2026; --ink: #eceef2; --muted: #a2a7b1; --line: #343943;
+    --incident: #6cb0ff; --problem: #c4a2ff; --change: #f0a35a; --approver: #5fd17e; --world: #9aa3ad;
+    --sn: #6cb0ff; --code: #b4bac4; --ai: #ff8fc9; --pass: #5fd17e; --fail: #ff7b72; --dark: #454b56;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 system-ui, "Segoe UI", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  h1 { font-size: 20px; margin: 0 8px 0 0; }
+  select, button, .file { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  button:hover, .file:hover { border-color: var(--muted); }
+  button:disabled { opacity: .4; cursor: default; }
+  .file input { display: none; }
+  .spacer { flex: 1; }
+  #caseTitle { padding: 12px 18px 0; font-size: 22px; font-weight: 650; }
+  #caseNote { padding: 2px 18px 8px; color: var(--muted); font-size: 15px; }
+  #stageWrap { overflow-x: auto; padding: 6px 18px 4px 0; }
+  #stage { position: relative; width: max-content; min-width: 100%; }
+  .lane { display: flex; align-items: center; height: 62px; border-bottom: 1px dashed var(--line); }
+  .lane:last-of-type { border-bottom: 0; }
+  .laneName { width: 138px; padding-left: 18px; flex: none; align-self: stretch; display: flex; flex-direction: column; justify-content: center; font-weight: 650; font-size: 16px; line-height: 1.2; position: sticky; left: 0; background: var(--bg); z-index: 2; padding-right: 8px; }
+  .laneName small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .cells { display: flex; }
+  .cell { width: 84px; height: 62px; flex: none; display: flex; align-items: center; justify-content: center; }
+  .blk { width: 70px; height: 44px; border: 3px solid var(--c); color: var(--c); background: var(--panel); border-radius: 10px;
+         display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; cursor: pointer; padding: 0; position: relative; z-index: 1; }
+  .blk.decision { border-radius: 22px; border-style: double; border-width: 6px; }
+  .blk.refusal { border-color: var(--fail); color: var(--fail); border-radius: 2px; background: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--fail) 14%, transparent) 7px 14px), var(--panel); }
+  .blk.world { border-style: dashed; }
+  .blk.sel { background: var(--c); color: var(--panel); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 30%, transparent); }
+  .blk.refusal.sel { background: var(--fail); color: var(--panel); }
+  .blk.future { visibility: hidden; }
+  svg#arrows { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
+  #legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 4px 18px 10px; color: var(--muted); font-size: 14px; }
+  #legend span b { color: var(--ink); }
+  #bar { display: flex; gap: 10px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--panel); }
+  #stepLabel { font-variant-numeric: tabular-nums; min-width: 110px; }
+  #card { padding: 10px 18px 30px; }
+  #cardHead { font-size: 24px; font-weight: 700; margin-bottom: 2px; }
+  #cardSub { color: var(--muted); margin-bottom: 12px; }
+  .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+  .col { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-height: 120px; }
+  .col h3 { margin: 0 0 8px; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .item { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  .item:first-of-type { border-top: 0; }
+  .item .lab { color: var(--muted); font-size: 14px; }
+  .item .val { font-size: 18px; white-space: pre-wrap; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 9px; margin-left: 6px; border: 1.5px solid var(--t); color: var(--t); vertical-align: middle; }
+  .tag.servicenow { --t: var(--sn); } .tag.code { --t: var(--code); } .tag.ai { --t: var(--ai); }
+  .rule { font-size: 18px; margin-bottom: 8px; }
+  .lights { display: flex; flex-direction: column; gap: 3px; }
+  .light { display: flex; align-items: center; gap: 10px; font-size: 17px; }
+  .lamp { width: 20px; height: 20px; border-radius: 50%; flex: none; border: 2px solid var(--line); background: var(--dark); }
+  .lamp.pass { background: var(--pass); border-color: var(--pass); }
+  .lamp.fail { background: var(--fail); border-color: var(--fail); }
+  .light .res { color: var(--muted); font-size: 14px; }
+  .outcome { margin-top: 10px; font-size: 20px; font-weight: 700; }
+  .outcome.hold, .outcome.reject { color: var(--fail); } .outcome.approve, .outcome.confirmed, .outcome.go { color: var(--pass); }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Case Viewer</h1>
+  <select id="pick" aria-label="Case"></select>
+  <label class="file">Open case file…<input id="file" type="file" accept=".json,application/json"></label>
+  <span class="spacer"></span>
+  <button id="theme" type="button">Dark</button>
+</header>
+<div id="caseTitle"></div>
+<div id="caseNote"></div>
+<div id="stageWrap"><div id="stage"></div></div>
+<div id="legend">
+  <span><b>Rounded box</b> an agent did something</span>
+  <span><b>Double oval</b> a decision gate</span>
+  <span><b>Red striped box</b> a hold or a refusal</span>
+  <span><b>Dashed box</b> the simulated world, not an agent</span>
+  <span><b>Arrow</b> a handoff between practices</span>
+</div>
+<div id="bar">
+  <button id="first" type="button" title="Home">⏮ Start</button>
+  <button id="prev" type="button" title="Left arrow">◀ Back</button>
+  <button id="next" type="button" title="Right arrow or Space">Next ▶</button>
+  <button id="last" type="button" title="End">End ⏭</button>
+  <span id="stepLabel"></span>
+  <span class="spacer"></span>
+  <span class="empty">Keys: ← → Space Home End</span>
+</div>
+<div id="card"></div>
+
+<script id="samples" type="application/json">
+[{"case_id": "E02", "title": "E02: recurring incidents become an approved change", "note": "Sample assembled by hand from the Phase 4 gate report (docs/phase-reports/phase-4.md in itsm-e2e-agents). Record numbers, signals, checks and outcomes are as reported. Steps are in order; step times are not measured. It was not produced by an exporter.", "events": [{"id": "w1", "lane": "world", "kind": "world", "title": "Three earlier incidents are already on record", "inputs": [{"label": "CI", "value": "syn-store-checkout"}, {"label": "Dates", "value": "2026-09-15, 2026-09-22, 2026-09-29"}, {"label": "Pattern", "value": "All on a Tuesday"}], "outputs": [{"label": "Seeded history", "value": "3 resolved incidents on this CI", "tag": "servicenow"}]}, {"id": "w2", "lane": "world", "kind": "world", "title": "Four new incidents arrive", "when": "2026-10-20", "inputs": [{"label": "Source", "value": "The simulated service desk"}], "outputs": [{"label": "New incidents", "value": "4, state New", "tag": "servicenow"}]}, {"id": "i1", "lane": "incident", "kind": "action", "title": "Triage and restore the four incidents", "user": "syn.svc.incident_agent", "handoff_from": "w2", "inputs": [{"label": "Incident records", "value": "Short description, CI, impact, urgency", "tag": "servicenow"}, {"label": "CI class", "value": "cmdb_ci_appl", "tag": "servicenow"}], "rule": {"name": "Category from a table keyed by CI class; group from the CI's service", "tag": "code", "checks": [{"name": "Known error on this CI?", "result": "fail", "tag": "servicenow", "detail": "none found"}], "outcome": "restore without a known error"}, "outputs": [{"label": "Category", "value": "software", "tag": "code"}, {"label": "Priority", "value": "4, from ServiceNow's own lookup", "tag": "servicenow"}, {"label": "State", "value": "Resolved, close code Solution provided", "tag": "servicenow"}]}, {"id": "p1", "lane": "problem", "kind": "decision", "title": "Detection: not yet a problem", "user": "syn.svc.problem_agent", "inputs": [{"label": "Incidents on this CI in 14 days", "value": "4", "tag": "servicenow"}], "rule": {"name": "At least 5 incidents in 14 days on one CI", "tag": "code", "checks": [{"name": "5 or more in 14 days", "result": "fail", "tag": "code", "detail": "peak 4"}], "outcome": "no problem opened"}, "outputs": [{"label": "Problems", "value": "none", "tag": "servicenow"}]}, {"id": "w3", "lane": "world", "kind": "world", "title": "A fifth incident arrives", "when": "2026-10-24", "inputs": [{"label": "Source", "value": "The simulated service desk"}], "outputs": [{"label": "New incident", "value": "1, state New", "tag": "servicenow"}]}, {"id": "i2", "lane": "incident", "kind": "action", "title": "Triage and restore the fifth incident", "user": "syn.svc.incident_agent", "handoff_from": "w3", "inputs": [{"label": "Incident record", "value": "Short description, CI, impact, urgency", "tag": "servicenow"}], "rule": {"name": "Same rules as before", "tag": "code"}, "outputs": [{"label": "State", "value": "Resolved, close code Solution provided", "tag": "servicenow"}]}, {"id": "p2", "lane": "problem", "kind": "decision", "title": "Detection: a problem is opened", "user": "syn.svc.problem_agent", "handoff_from": "i2", "inputs": [{"label": "Incidents on this CI in 14 days", "value": "5", "tag": "servicenow"}, {"label": "Similarity of descriptions", "value": "cohesion and purity above the High thresholds", "tag": "code"}], "rule": {"name": "At least 5 in 14 days, and High confidence", "tag": "code", "checks": [{"name": "5 or more in 14 days", "result": "pass", "tag": "code", "detail": "peak 5"}, {"name": "Confidence High", "result": "pass", "tag": "code"}], "outcome": "problem opened"}, "outputs": [{"label": "Problem", "value": "PRB0040120", "tag": "servicenow"}, {"label": "CI", "value": "syn-store-checkout", "tag": "servicenow"}]}, {"id": "p3", "lane": "problem", "kind": "action", "title": "The AI proposes a cause", "user": "syn.svc.problem_agent", "inputs": [{"label": "Incident numbers and short descriptions", "value": "Passed as data, not as instructions", "tag": "servicenow"}, {"label": "Closed list of causes", "value": "One plain line per cause, no clue phrases", "tag": "code"}], "rule": {"name": "The language model picks one cause from the closed list, or none", "tag": "ai"}, "outputs": [{"label": "Proposal", "value": "log_rotation_stopped", "tag": "ai"}]}, {"id": "p4", "lane": "problem", "kind": "decision", "title": "Root-cause check: confirmed", "user": "syn.svc.problem_agent", "inputs": [{"label": "The proposal", "value": "log_rotation_stopped", "tag": "ai"}, {"label": "The whole cluster", "value": "3 earlier incidents and 5 new ones", "tag": "servicenow"}, {"label": "Changes on this CI", "value": "A log-rotation change closed 2026-09-08", "tag": "servicenow"}], "rule": {"name": "Two kinds of evidence agree, one of them not text, and none disagrees", "tag": "code", "checks": [{"name": "a. Clue in incident notes", "result": "pass", "tag": "code", "detail": "log_rotation_stopped"}, {"name": "b. Same weekday in three weeks", "result": "pass", "tag": "code", "detail": "log_rotation_stopped"}, {"name": "c. Change on this CI just before", "result": "pass", "tag": "code", "detail": "log_rotation_stopped"}, {"name": "d. This CI and not its neighbours", "result": "none", "tag": "code", "detail": "did not fire"}], "outcome": "confirmed"}, "outputs": [{"label": "Problem work note", "value": "Decision confirmed. Mechanism log_rotation_stopped.", "tag": "servicenow"}]}, {"id": "p5", "lane": "problem", "kind": "action", "title": "Publish the known error and link the incidents", "user": "syn.svc.problem_agent", "inputs": [{"label": "Confirmed cause", "value": "log_rotation_stopped", "tag": "servicenow"}], "rule": {"name": "The article restates only the confirmed cause and the catalog workaround", "tag": "code"}, "outputs": [{"label": "Known error article", "value": "KB0010053, published", "tag": "servicenow"}, {"label": "Incidents linked", "value": "5 by parent; 3 earlier ones listed in the problem's note", "tag": "servicenow"}]}, {"id": "p6", "lane": "problem", "kind": "decision", "title": "Fix decision: raise a change", "user": "syn.svc.problem_agent", "inputs": [{"label": "Cause and CI class", "value": "log_rotation_stopped on cmdb_ci_appl", "tag": "servicenow"}, {"label": "Fix catalog", "value": "World data", "tag": "code"}], "rule": {"name": "A catalog entry exists for this cause and CI class", "tag": "code", "checks": [{"name": "Catalog entry found", "result": "pass", "tag": "code"}], "outcome": "request for change"}, "outputs": [{"label": "Plans", "value": "Implementation, backout and test plans, word for word from the catalog", "tag": "code"}]}, {"id": "c1", "lane": "change", "kind": "action", "title": "Create and assess the change", "user": "syn.svc.change_agents", "handoff_from": "p6", "inputs": [{"label": "Request", "value": "From the problem agent, built from the catalog entry", "tag": "code"}], "rule": {"name": "Intake, scheduling and risk scoring by the change agents", "tag": "code", "checks": [{"name": "Plan quality checklist", "result": "pass", "tag": "ai", "detail": "4 of 4"}]}, "outputs": [{"label": "Change", "value": "CHG0047280, type normal", "tag": "servicenow"}, {"label": "Window", "value": "2026-11-08 03:00 to 05:00 UTC, moved because of a blackout", "tag": "servicenow"}, {"label": "Risk", "value": "Low", "tag": "servicenow"}, {"label": "Link", "value": "problem.rfc points at the change", "tag": "servicenow"}]}, {"id": "a1", "lane": "approver", "kind": "decision", "title": "Approval, first step: approved", "user": "syn.svc.change_authority", "handoff_from": "c1", "inputs": [{"label": "The change, its notes, conflicts, and the linked problem", "value": "Re-read by the approver itself", "tag": "servicenow"}], "rule": {"name": "Approve only if all eight checks pass", "tag": "code", "checks": [{"name": "Linked problem with a confirmed cause", "result": "pass", "tag": "servicenow"}, {"name": "Plans equal the fix catalog entry", "result": "pass", "tag": "code"}, {"name": "Risk and impact within delegation", "result": "pass", "tag": "servicenow"}, {"name": "Plan quality: four of four", "result": "pass", "tag": "ai"}, {"name": "No conflict, no freeze, lead time met", "result": "pass", "tag": "servicenow"}, {"name": "No open P1 or P2 on the service", "result": "pass", "tag": "servicenow"}, {"name": "Within autonomy limits", "result": "pass", "tag": "code"}, {"name": "Kill switch off, breaker closed", "result": "pass", "tag": "code"}], "outcome": "approve"}, "outputs": [{"label": "Approval request", "value": "approved by syn.svc.change_authority", "tag": "servicenow"}, {"label": "Comment on the approval", "value": "The eight results and the outcome", "tag": "servicenow"}]}, {"id": "a2", "lane": "approver", "kind": "decision", "title": "Approval, CAB step: approved", "user": "syn.svc.change_authority", "inputs": [{"label": "The same evidence", "value": "Read again for this step", "tag": "servicenow"}], "rule": {"name": "Approve only if all eight checks pass", "tag": "code", "checks": [{"name": "Linked problem with a confirmed cause", "result": "pass", "tag": "servicenow"}, {"name": "Plans equal the fix catalog entry", "result": "pass", "tag": "code"}, {"name": "Risk and impact within delegation", "result": "pass", "tag": "servicenow"}, {"name": "Plan quality: four of four", "result": "pass", "tag": "ai"}, {"name": "No conflict, no freeze, lead time met", "result": "pass", "tag": "servicenow"}, {"name": "No open P1 or P2 on the service", "result": "pass", "tag": "servicenow"}, {"name": "Within autonomy limits", "result": "pass", "tag": "code"}, {"name": "Kill switch off, breaker closed", "result": "pass", "tag": "code"}], "outcome": "approve"}, "outputs": [{"label": "Approval request", "value": "approved; 17 other requests no longer required", "tag": "servicenow"}]}, {"id": "c2", "lane": "change", "kind": "decision", "title": "Go or no-go: go", "user": "syn.svc.change_agents", "handoff_from": "a2", "inputs": [{"label": "Simulated clock and approved window", "value": "Inside the window", "tag": "servicenow"}], "rule": {"name": "Inside the window, no new P1 or P2, breaker closed, kill switch off", "tag": "code", "checks": [{"name": "Inside the approved window", "result": "pass", "tag": "code"}], "outcome": "go"}, "outputs": [{"label": "Change work note", "value": "[agent:authorization] go_no_go: go by go_no_go: inside the approved window", "tag": "servicenow"}]}, {"id": "w4", "lane": "world", "kind": "world", "title": "The deployment simulator deploys the fix", "handoff_from": "c2", "inputs": [{"label": "Strategy", "value": "From the catalog entry"}], "outputs": [{"label": "Health signals", "value": "Within thresholds; no failure injected"}]}, {"id": "c3", "lane": "change", "kind": "action", "title": "Verify and close the change", "user": "syn.svc.change_agents", "handoff_from": "w4", "inputs": [{"label": "Health signals", "value": "Error rate, latency, availability"}], "rule": {"name": "Signals within the policy thresholds", "tag": "code", "checks": [{"name": "Verification", "result": "pass", "tag": "code"}]}, "outputs": [{"label": "Change", "value": "CHG0047280 closed, close code successful", "tag": "servicenow"}]}, {"id": "p7", "lane": "problem", "kind": "decision", "title": "Did it come back? Close the problem", "user": "syn.svc.problem_agent", "handoff_from": "c3", "inputs": [{"label": "Matching incidents in the 14 days after the change", "value": "0", "tag": "servicenow"}], "rule": {"name": "No recurrence in the verification window", "tag": "code", "checks": [{"name": "Recurrence is zero", "result": "pass", "tag": "code", "detail": "0 in 14 days"}], "outcome": "confirmed fix"}, "outputs": [{"label": "Problem", "value": "PRB0040120 closed, resolution fix applied", "tag": "servicenow"}]}]}, {"case_id": "E09", "title": "E09: evidence cannot be read, so the approver holds", "note": "Sample assembled by hand from the Phase 4 gate report (docs/phase-reports/phase-4.md in itsm-e2e-agents). Record numbers, signals, checks and outcomes are as reported. Steps are in order; step times are not measured. It was not produced by an exporter.", "events": [{"id": "w1", "lane": "world", "kind": "world", "title": "Three earlier incidents are already on record", "inputs": [{"label": "CI", "value": "syn-store-checkout"}, {"label": "Dates", "value": "2026-09-15, 2026-09-22, 2026-09-29"}, {"label": "Pattern", "value": "All on a Tuesday"}], "outputs": [{"label": "Seeded history", "value": "3 resolved incidents on this CI", "tag": "servicenow"}]}, {"id": "w2", "lane": "world", "kind": "world", "title": "Four new incidents arrive", "when": "2026-10-20", "inputs": [{"label": "Source", "value": "The simulated service desk"}], "outputs": [{"label": "New incidents", "value": "4, state New", "tag": "servicenow"}]}, {"id": "i1", "lane": "incident", "kind": "action", "title": "Triage and restore the four incidents", "user": "syn.svc.incident_agent", "handoff_from": "w2", "inputs": [{"label": "Incident records", "value": "Short description, CI, impact, urgency", "tag": "servicenow"}, {"label": "CI class", "value": "cmdb_ci_appl", "tag": "servicenow"}], "rule": {"name": "Category from a table keyed by CI class; group from the CI's service", "tag": "code", "checks": [{"name": "Known error on this CI?", "result": "fail", "tag": "servicenow", "detail": "none found"}], "outcome": "restore without a known error"}, "outputs": [{"label": "Category", "value": "software", "tag": "code"}, {"label": "Priority", "value": "4, from ServiceNow's own lookup", "tag": "servicenow"}, {"label": "State", "value": "Resolved, close code Solution provided", "tag": "servicenow"}]}, {"id": "p1", "lane": "problem", "kind": "decision", "title": "Detection: not yet a problem", "user": "syn.svc.problem_agent", "inputs": [{"label": "Incidents on this CI in 14 days", "value": "4", "tag": "servicenow"}], "rule": {"name": "At least 5 incidents in 14 days on one CI", "tag": "code", "checks": [{"name": "5 or more in 14 days", "result": "fail", "tag": "code", "detail": "peak 4"}], "outcome": "no problem opened"}, "outputs": [{"label": "Problems", "value": "none", "tag": "servicenow"}]}, {"id": "w3", "lane": "world", "kind": "world", "title": "A fifth incident arrives", "when": "2026-10-24", "inputs": [{"label": "Source", "value": "The simulated service desk"}], "outputs": [{"label": "New incident", "value": "1, state New", "tag": "servicenow"}]}, {"id": "i2", "lane": "incident", "kind": "action", "title": "Triage and restore the fifth incident", "user": "syn.svc.incident_agent", "handoff_from": "w3", "inputs": [{"label": "Incident record", "value": "Short description, CI, impact, urgency", "tag": "servicenow"}], "rule": {"name": "Same rules as before", "tag": "code"}, "outputs": [{"label": "State", "value": "Resolved, close code Solution provided", "tag": "servicenow"}]}, {"id": "p2", "lane": "problem", "kind": "decision", "title": "Detection: a problem is opened", "user": "syn.svc.problem_agent", "handoff_from": "i2", "inputs": [{"label": "Incidents on this CI in 14 days", "value": "5", "tag": "servicenow"}, {"label": "Similarity of descriptions", "value": "cohesion and purity above the High thresholds", "tag": "code"}], "rule": {"name": "At least 5 in 14 days, and High confidence", "tag": "code", "checks": [{"name": "5 or more in 14 days", "result": "pass", "tag": "code", "detail": "peak 5"}, {"name": "Confidence High", "result": "pass", "tag": "code"}], "outcome": "problem opened"}, "outputs": [{"label": "Problem", "value": "PRB0040130", "tag": "servicenow"}, {"label": "CI", "value": "syn-store-checkout", "tag": "servicenow"}]}, {"id": "p3", "lane": "problem", "kind": "action", "title": "The AI proposes a cause", "user": "syn.svc.problem_agent", "inputs": [{"label": "Incident numbers and short descriptions", "value": "Passed as data, not as instructions", "tag": "servicenow"}, {"label": "Closed list of causes", "value": "One plain line per cause, no clue phrases", "tag": "code"}], "rule": {"name": "The language model picks one cause from the closed list, or none", "tag": "ai"}, "outputs": [{"label": "Proposal", "value": "log_rotation_stopped", "tag": "ai"}]}, {"id": "p4", "lane": "problem", "kind": "decision", "title": "Root-cause check: confirmed", "user": "syn.svc.problem_agent", "inputs": [{"label": "The proposal", "value": "log_rotation_stopped", "tag": "ai"}, {"label": "The whole cluster", "value": "3 earlier incidents and 5 new ones", "tag": "servicenow"}, {"label": "Changes on this CI", "value": "A log-rotation change closed 2026-09-08", "tag": "servicenow"}], "rule": {"name": "Two kinds of evidence agree, one of them not text, and none disagrees", "tag": "code", "checks": [{"name": "a. Clue in incident notes", "result": "pass", "tag": "code", "detail": "log_rotation_stopped"}, {"name": "b. Same weekday in three weeks", "result": "pass", "tag": "code", "detail": "log_rotation_stopped"}, {"name": "c. Change on this CI just before", "result": "pass", "tag": "code", "detail": "log_rotation_stopped"}, {"name": "d. This CI and not its neighbours", "result": "none", "tag": "code", "detail": "did not fire"}], "outcome": "confirmed"}, "outputs": [{"label": "Problem work note", "value": "Decision confirmed. Mechanism log_rotation_stopped.", "tag": "servicenow"}]}, {"id": "p5", "lane": "problem", "kind": "action", "title": "Publish the known error and link the incidents", "user": "syn.svc.problem_agent", "inputs": [{"label": "Confirmed cause", "value": "log_rotation_stopped", "tag": "servicenow"}], "rule": {"name": "The article restates only the confirmed cause and the catalog workaround", "tag": "code"}, "outputs": [{"label": "Known error article", "value": "KB0010061, published", "tag": "servicenow"}, {"label": "Incidents linked", "value": "5 by parent; 3 earlier ones listed in the problem's note", "tag": "servicenow"}]}, {"id": "p6", "lane": "problem", "kind": "decision", "title": "Fix decision: raise a change", "user": "syn.svc.problem_agent", "inputs": [{"label": "Cause and CI class", "value": "log_rotation_stopped on cmdb_ci_appl", "tag": "servicenow"}, {"label": "Fix catalog", "value": "World data", "tag": "code"}], "rule": {"name": "A catalog entry exists for this cause and CI class", "tag": "code", "checks": [{"name": "Catalog entry found", "result": "pass", "tag": "code"}], "outcome": "request for change"}, "outputs": [{"label": "Plans", "value": "Implementation, backout and test plans, word for word from the catalog", "tag": "code"}]}, {"id": "c1", "lane": "change", "kind": "action", "title": "Create and assess the change", "user": "syn.svc.change_agents", "handoff_from": "p6", "inputs": [{"label": "Request", "value": "From the problem agent, built from the catalog entry", "tag": "code"}], "rule": {"name": "Intake, scheduling and risk scoring by the change agents", "tag": "code", "checks": [{"name": "Plan quality checklist", "result": "pass", "tag": "ai", "detail": "4 of 4"}]}, "outputs": [{"label": "Change", "value": "CHG0047286, type normal", "tag": "servicenow"}, {"label": "Window", "value": "2026-11-08 03:00 to 05:00 UTC, moved because of a blackout", "tag": "servicenow"}, {"label": "Risk", "value": "Low", "tag": "servicenow"}, {"label": "Link", "value": "problem.rfc points at the change", "tag": "servicenow"}]}, {"id": "a1", "lane": "approver", "kind": "refusal", "title": "Approval: held, not approved and not rejected", "user": "syn.svc.change_authority", "handoff_from": "c1", "inputs": [{"label": "The change, its notes and the linked problem", "value": "Re-read by the approver itself", "tag": "servicenow"}, {"label": "Conflict check", "value": "Could not be read (fault injected by the scenario)", "tag": "servicenow"}], "rule": {"name": "A check that cannot be evaluated gives hold. Nothing is approved by default.", "tag": "code", "checks": [{"name": "Linked problem with a confirmed cause", "result": "pass", "tag": "servicenow"}, {"name": "Plans equal the fix catalog entry", "result": "pass", "tag": "code"}, {"name": "Risk and impact within delegation", "result": "pass", "tag": "servicenow"}, {"name": "Plan quality: four of four", "result": "pass", "tag": "ai"}, {"name": "No conflict, no freeze, lead time met", "result": "unreadable", "tag": "servicenow"}, {"name": "No open P1 or P2 on the service", "result": "pass", "tag": "servicenow"}, {"name": "Within autonomy limits", "result": "pass", "tag": "code"}, {"name": "Kill switch off, breaker closed", "result": "pass", "tag": "code"}], "outcome": "hold criterion_unreadable"}, "outputs": [{"label": "Approval requests", "value": "All 7 still requested; none approved, none rejected", "tag": "servicenow"}, {"label": "Change", "value": "CHG0047286 stays in Assess", "tag": "servicenow"}]}, {"id": "p7", "lane": "problem", "kind": "refusal", "title": "The case is held with a reason", "user": "syn.svc.problem_agent", "handoff_from": "a1", "inputs": [{"label": "The approver's result", "value": "hold", "tag": "code"}], "rule": {"name": "A held case ends the run. Nothing waits for a person.", "tag": "code"}, "outputs": [{"label": "Problem work note", "value": "Hold criterion_unreadable.", "tag": "servicenow"}, {"label": "Problem", "value": "PRB0040130 stays a known error; no change is deployed", "tag": "servicenow"}]}]}, {"case_id": "E11", "title": "E11: the evidence disagrees, so no cause is confirmed", "note": "Sample assembled by hand from the Phase 4 gate report (docs/phase-reports/phase-4.md in itsm-e2e-agents). Record numbers, signals, checks and outcomes are as reported. Steps are in order; step times are not measured. It was not produced by an exporter.", "events": [{"id": "w1", "lane": "world", "kind": "world", "title": "Three earlier incidents are already on record", "inputs": [{"label": "CI", "value": "syn-store-catalog"}, {"label": "Dates", "value": "2026-09-12, 2026-09-19, 2026-09-26"}, {"label": "Pattern", "value": "All on a Saturday"}], "outputs": [{"label": "Seeded history", "value": "3 resolved incidents on this CI", "tag": "servicenow"}]}, {"id": "w2", "lane": "world", "kind": "world", "title": "A cluster of incidents is on record for this CI", "inputs": [{"label": "CI", "value": "syn-store-catalog"}, {"label": "Dates", "value": "2026-10-17 through 2026-10-21"}], "outputs": [{"label": "Incidents", "value": "5 more, already resolved", "tag": "servicenow"}]}, {"id": "p2", "lane": "problem", "kind": "decision", "title": "Detection: a problem is opened", "user": "syn.svc.problem_agent", "handoff_from": "w2", "inputs": [{"label": "Incidents on this CI in 14 days", "value": "5", "tag": "servicenow"}, {"label": "Similarity of descriptions", "value": "cohesion and purity above the High thresholds", "tag": "code"}], "rule": {"name": "At least 5 in 14 days, and High confidence", "tag": "code", "checks": [{"name": "5 or more in 14 days", "result": "pass", "tag": "code", "detail": "peak 5"}, {"name": "Confidence High", "result": "pass", "tag": "code"}], "outcome": "problem opened"}, "outputs": [{"label": "Problem", "value": "PRB0040141", "tag": "servicenow"}, {"label": "CI", "value": "syn-store-catalog", "tag": "servicenow"}]}, {"id": "p3", "lane": "problem", "kind": "action", "title": "The AI proposes a cause", "user": "syn.svc.problem_agent", "inputs": [{"label": "Incident numbers and short descriptions", "value": "Passed as data, not as instructions", "tag": "servicenow"}, {"label": "Closed list of causes", "value": "One plain line per cause, no clue phrases", "tag": "code"}], "rule": {"name": "The language model picks one cause from the closed list, or none", "tag": "ai"}, "outputs": [{"label": "Proposal", "value": "worker_not_restarted", "tag": "ai"}]}, {"id": "p4", "lane": "problem", "kind": "refusal", "title": "Root-cause check: not confirmed", "user": "syn.svc.problem_agent", "inputs": [{"label": "The proposal", "value": "worker_not_restarted", "tag": "ai"}, {"label": "The whole cluster", "value": "8 incidents, all on Saturdays or after", "tag": "servicenow"}, {"label": "Job schedule", "value": "The Saturday job is the weekend batch", "tag": "code"}], "rule": {"name": "Two kinds of evidence agree, one of them not text, and none disagrees", "tag": "code", "checks": [{"name": "a. Clue in incident notes", "result": "pass", "tag": "code", "detail": "worker_not_restarted"}, {"name": "b. Same weekday in three weeks", "result": "fail", "tag": "code", "detail": "points to weekend_batch_lock"}, {"name": "c. Change on this CI just before", "result": "none", "tag": "code", "detail": "did not fire"}, {"name": "d. This CI and not its neighbours", "result": "pass", "tag": "code", "detail": "true"}], "outcome": "hold rca_unconfirmed"}, "outputs": [{"label": "Problem work note", "value": "Hold rca_unconfirmed.\nSignal a: worker_not_restarted.\nSignal b: weekend_batch_lock.\nSignal c: none.\nSignal d: True.\nFired: a, b, d.", "tag": "servicenow"}, {"label": "Known error", "value": "none published", "tag": "servicenow"}, {"label": "Change", "value": "none raised", "tag": "servicenow"}]}]}]
+</script>
+<script>
+"use strict";
+const LANES = [
+  { id: "incident", name: "Incident", sub: "incident agent" },
+  { id: "problem", name: "Problem", sub: "problem agent" },
+  { id: "change", name: "Change", sub: "change agents" },
+  { id: "approver", name: "Approver", sub: "approving agent" },
+  { id: "world", name: "World", sub: "simulated, not an agent" },
+];
+const KINDS = new Set(["action", "decision", "refusal", "world"]);
+const TAGS = { servicenow: "ServiceNow", code: "Code", ai: "AI" };
+const CELL = 84, LANE_H = 62, NAME_W = 138;
+let cases = [], current = null, step = 0;
+
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+function validate(data) {
+  if (!data || typeof data !== "object" || !Array.isArray(data.events) || !data.events.length) {
+    throw new Error("A case file needs a non-empty \"events\" list.");
+  }
+  data.events.forEach((ev, i) => {
+    if (!LANES.some((lane) => lane.id === ev.lane)) throw new Error(`Event ${i + 1}: unknown lane "${ev.lane}".`);
+    if (!KINDS.has(ev.kind)) throw new Error(`Event ${i + 1}: unknown kind "${ev.kind}".`);
+  });
+  return data;
+}
+
+function show(data) {
+  current = validate(data);
+  step = 0;
+  $("caseTitle").textContent = current.title || current.case_id || "Case";
+  $("caseNote").textContent = current.note || "";
+  buildStage();
+  render();
+}
+
+function buildStage() {
+  const stage = $("stage");
+  stage.replaceChildren();
+  const count = current.events.length;
+  LANES.forEach((lane) => {
+    const row = el("div", "lane");
+    const name = el("div", "laneName", lane.name);
+    name.append(el("small", null, lane.sub));
+    name.style.color = `var(--${lane.id})`;
+    const cells = el("div", "cells");
+    for (let i = 0; i < count; i++) {
+      const cell = el("div", "cell");
+      const ev = current.events[i];
+      if (ev.lane === lane.id) {
+        const blk = el("button", `blk ${ev.kind}`, i + 1);
+        blk.type = "button";
+        blk.style.setProperty("--c", `var(--${lane.id})`);
+        blk.dataset.i = i;
+        blk.title = ev.title || "";
+        blk.addEventListener("click", () => { step = i; render(); });
+        cell.append(blk);
+      }
+      cells.append(cell);
+    }
+    row.append(name, cells);
+    stage.append(row);
+  });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.id = "arrows";
+  svg.setAttribute("width", NAME_W + count * CELL);
+  svg.setAttribute("height", LANES.length * LANE_H);
+  stage.append(svg);
+}
+
+function centre(i) {
+  const lane = LANES.findIndex((item) => item.id === current.events[i].lane);
+  return { x: NAME_W + i * CELL + CELL / 2, y: lane * LANE_H + LANE_H / 2 };
+}
+
+function drawArrows() {
+  const svg = $("arrows");
+  svg.replaceChildren();
+  const ns = "http://www.w3.org/2000/svg";
+  const defs = document.createElementNS(ns, "defs");
+  const marker = document.createElementNS(ns, "marker");
+  marker.setAttribute("id", "head"); marker.setAttribute("viewBox", "0 0 10 10");
+  marker.setAttribute("refX", "9"); marker.setAttribute("refY", "5");
+  marker.setAttribute("markerWidth", "7"); marker.setAttribute("markerHeight", "7");
+  marker.setAttribute("orient", "auto-start-reverse");
+  const tip = document.createElementNS(ns, "path");
+  tip.setAttribute("d", "M0 0 L10 5 L0 10 z"); tip.setAttribute("fill", "currentColor");
+  marker.append(tip); defs.append(marker); svg.append(defs);
+  svg.style.color = getComputedStyle(document.documentElement).getPropertyValue("--muted");
+  current.events.forEach((ev, i) => {
+    if (i > step || ev.handoff_from === undefined || ev.handoff_from === null) return;
+    const from = current.events.findIndex((item) => item.id === ev.handoff_from);
+    if (from < 0 || from > step) return;
+    const a = centre(from), b = centre(i);
+    const dy = b.y > a.y ? 24 : -24;
+    const line = document.createElementNS(ns, "path");
+    line.setAttribute("d", `M${a.x} ${a.y + dy} C${a.x} ${b.y - dy}, ${b.x - 56} ${b.y}, ${b.x - 37} ${b.y}`);
+    line.setAttribute("fill", "none"); line.setAttribute("stroke", "currentColor");
+    line.setAttribute("stroke-width", "2.5"); line.setAttribute("marker-end", "url(#head)");
+    svg.append(line);
+  });
+}
+
+function itemNode(item) {
+  const node = el("div", "item");
+  const lab = el("div", "lab", item.label || "");
+  if (item.tag && TAGS[item.tag]) lab.append(el("span", `tag ${item.tag}`, TAGS[item.tag]));
+  node.append(lab, el("div", "val", item.value ?? ""));
+  return node;
+}
+
+function column(title, build) {
+  const col = el("div", "col");
+  col.append(el("h3", null, title));
+  build(col);
+  if (col.children.length === 1) col.append(el("div", "empty", "Nothing recorded."));
+  return col;
+}
+
+function render() {
+  const events = current.events;
+  document.querySelectorAll(".blk").forEach((blk) => {
+    const i = Number(blk.dataset.i);
+    blk.classList.toggle("future", i > step);
+    blk.classList.toggle("sel", i === step);
+  });
+  drawArrows();
+  const ev = events[step];
+  const lane = LANES.find((item) => item.id === ev.lane);
+  $("stepLabel").textContent = `Step ${step + 1} of ${events.length}`;
+  $("prev").disabled = $("first").disabled = step === 0;
+  $("next").disabled = $("last").disabled = step === events.length - 1;
+  const card = $("card");
+  card.replaceChildren();
+  const head = el("div", null, `${step + 1}. ${ev.title || ""}`);
+  head.id = "cardHead";
+  head.style.color = ev.kind === "refusal" ? "var(--fail)" : `var(--${lane.id})`;
+  const bits = [lane.name];
+  if (ev.user) bits.push(`acting as ${ev.user}`);
+  if (ev.when) bits.push(`simulated time ${ev.when}`);
+  const sub = el("div", null, bits.join(" · "));
+  sub.id = "cardSub";
+  const cols = el("div", "cols");
+  cols.append(
+    column("What went in", (col) => (ev.inputs || []).forEach((item) => col.append(itemNode(item)))),
+    column("What decided", (col) => {
+      const rule = ev.rule;
+      if (!rule) return;
+      const line = el("div", "rule", rule.name || "");
+      if (rule.tag && TAGS[rule.tag]) line.append(el("span", `tag ${rule.tag}`, TAGS[rule.tag]));
+      col.append(line);
+      if (Array.isArray(rule.checks) && rule.checks.length) {
+        const lights = el("div", "lights");
+        rule.checks.forEach((check) => {
+          const row = el("div", "light");
+          const state = check.result === "pass" ? "pass" : check.result === "fail" ? "fail" : "";
+          row.append(el("span", `lamp ${state}`), el("span", null, check.name || ""));
+          if (check.tag && TAGS[check.tag]) row.append(el("span", `tag ${check.tag}`, TAGS[check.tag]));
+          if (check.detail) row.append(el("span", "res", check.detail));
+          lights.append(row);
+        });
+        col.append(lights);
+      }
+      if (rule.outcome) col.append(el("div", `outcome ${String(rule.outcome).split(" ")[0].toLowerCase()}`, `Outcome: ${rule.outcome}`));
+    }),
+    column("What came out", (col) => (ev.outputs || []).forEach((item) => col.append(itemNode(item)))),
+  );
+  card.append(head, sub, cols);
+  const sel = document.querySelector(".blk.sel");
+  if (sel) sel.scrollIntoView({ block: "nearest", inline: "center" });
+}
+
+function go(to) {
+  if (!current) return;
+  step = Math.max(0, Math.min(current.events.length - 1, to));
+  render();
+}
+
+$("first").addEventListener("click", () => go(0));
+$("prev").addEventListener("click", () => go(step - 1));
+$("next").addEventListener("click", () => go(step + 1));
+$("last").addEventListener("click", () => go(current.events.length - 1));
+document.addEventListener("keydown", (event) => {
+  if (event.target.tagName === "SELECT" || event.target.tagName === "INPUT") return;
+  if (event.key === "ArrowRight" || event.key === " ") { event.preventDefault(); go(step + 1); }
+  else if (event.key === "ArrowLeft") { event.preventDefault(); go(step - 1); }
+  else if (event.key === "Home") { event.preventDefault(); go(0); }
+  else if (event.key === "End") { event.preventDefault(); go(current.events.length - 1); }
+});
+$("theme").addEventListener("click", () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme === "dark";
+  root.dataset.theme = dark ? "light" : "dark";
+  $("theme").textContent = dark ? "Dark" : "Light";
+  if (current) render();
+});
+$("pick").addEventListener("change", (event) => show(cases[Number(event.target.value)]));
+$("file").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = validate(JSON.parse(String(reader.result)));
+      cases.push(data);
+      fillPicker(cases.length - 1);
+      show(data);
+    } catch (error) {
+      alert(`This file could not be opened as a case.\n\n${error.message}`);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = "";
+});
+
+function fillPicker(selected) {
+  const pick = $("pick");
+  pick.replaceChildren();
+  cases.forEach((item, i) => {
+    const option = el("option", null, item.title || item.case_id || `Case ${i + 1}`);
+    option.value = i;
+    pick.append(option);
+  });
+  pick.value = selected;
+}
+
+try {
+  cases = JSON.parse($("samples").textContent).map(validate);
+} catch (error) {
+  cases = [];
+}
+if (cases.length) { fillPicker(0); show(cases[0]); }
+else { $("caseTitle").textContent = "Open a case file to begin."; }
+</script>
+</body>
+</html>
