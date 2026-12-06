@@ -17,8 +17,8 @@ Outbound email is disabled, so the probe was allowed to create records.
 Question: what release is this instance?
 
 - Check: `GET /api/now/table/sys_properties` for `glide.buildname`, `glide.buildtag`, and `glide.war`.
-- Evidence: `glide.buildname` and `glide.buildtag` are absent. `glide.war` and `glide.war.assigned` are `glide-australia-02-11-2026__patch3-05-25-2026_06-12-2026_1106.zip`.
-- Decision: treat the instance as the Australia family, patch 3. `cm-agents doctor` reports the `glide.war` value when the two build properties are missing. Do not assume a build name that this instance does not have.
+- Evidence: `glide.buildname` and `glide.buildtag` are absent. The previous instance was reclaimed on or before 2026-12-05. On that instance `glide.war` and `glide.war.assigned` were `glide-australia-02-11-2026__patch3-05-25-2026_06-12-2026_1106.zip`. On this instance both are `glide-australia-02-11-2026__patch7w47-11-13-2026_11-18-2026_1917.zip`.
+- Decision: treat the instance as the Australia family, patch 7. Patch 7 is accepted in place of patch 3. `cm-agents doctor` reports the `glide.war` value when the two build properties are missing. Do not assume a build name that this instance does not have.
 
 ## 2. Plugins
 
@@ -157,7 +157,7 @@ Question: if the agent writes risk or impact, will the instance overwrite it?
 Question: does OOB conflict detection work through the API, and which checks does it report?
 
 - Check: `conflict` exists. Two normal `SYN-PROBE` changes were given the same window, `2026-11-07 02:00:00`–`04:00:00`, and the same existing Linux server (`PS LinuxApp01`). The server was not modified. The probe called `POST /api/sn_chg_rest/change/{sys_id}/ci` and then `POST` and `GET /api/sn_chg_rest/change/{sys_id}/conflict`.
-- Evidence: both CI attachments and both conflict calls succeeded. The first change produced `type=not_in_maintenance_window` ("Not In Maintenance Window") and no conflicting change. The second produced `type=ci_already_scheduled` ("CI Already Scheduled") against the first change, plus another maintenance-window row. No blackout row was produced. The choice list also includes parent and child CI schedule conflicts, parent and child blackout, parent and child maintenance window, and assigned-to schedule conflicts. Those were not raised by this pair of changes.
+- Evidence: both CI attachments and both conflict calls succeeded. The first change produced `type=not_in_maintenance_window` ("Not In Maintenance Window") and no conflicting change. The second produced `type=ci_already_scheduled` ("CI Already Scheduled") against the first change, plus another maintenance-window row. No blackout row was produced. The choice list also includes parent and child CI schedule conflicts, parent and child blackout, parent and child maintenance window, and assigned-to schedule conflicts. Those were not raised by this pair of changes. On the instance reclaimed on or before 2026-12-05, `POST /api/sn_chg_rest/change/{sys_id}/ci` with body `{"cmdb_ci": "<ci sys_id>"}` returns HTTP 400. The probe body was not changed. After the change seed, `tests/live/test_affected_ci.py` attached one CI and passed: count 1, state `-5`, number `CHG0033098`. That attach sends `cmdb_ci_sys_ids` and `association_type=affected`.
 - Decision: use the OOB conflict API for CI schedule overlap and for the maintenance-window result. Keep a local overlap check only as a backstop if a later call cannot read `conflict`. Do not modify the sample CI.
 
 ## 8. Service-scoped blackouts
