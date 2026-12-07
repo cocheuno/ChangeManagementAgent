@@ -1,6 +1,6 @@
 # Project Summary: One Automated Workflow from Incident to Problem to Change
 
-Status as of 2026-11-19.
+Status as of 2026-12-07: all seven build phases are complete.
 
 ## What we set out to do
 
@@ -19,7 +19,7 @@ All six build phases are complete and accepted. Its ten scenarios pass, and the 
 - A root cause needs two independent kinds of evidence, at least one of which is not incident text.
 - Agents may approve standard, low-risk and moderate-risk changes. High-risk and emergency changes are held.
 
-**3. Four of seven build phases are accepted.**
+**3. All seven build phases are accepted.**
 
 | Phase | What it delivered | Status |
 |---|---|---|
@@ -27,9 +27,9 @@ All six build phases are complete and accepted. Its ten scenarios pass, and the 
 | 1. Shared data | One synthetic company with planted problems, a decoy, noise, and known answers | Accepted |
 | 2. Incident workflow | Incidents are triaged, matched to known errors, and restored | Accepted |
 | 3. First full path | A cluster of incidents becomes a problem, then a change that is approved, deployed and closed | Accepted |
-| 4. Agents decide | Agents replace the test helpers for root cause and approval | Next |
-| 5. Failure paths and limits | Failed fixes, major incidents, caps, circuit breaker, kill switch, prompt injection | Not started |
-| 6. Metrics and hardening | End-to-end metrics, documentation, two full rebuilds | Not started |
+| 4. Agents decide | An agent confirms root causes and an agent approves changes, with every reason recorded in ServiceNow | Accepted |
+| 5. Failure paths and limits | Failed fixes, major incidents, caps, circuit breaker, kill switch, prompt injection | Accepted |
+| 6. Metrics and hardening | End-to-end metrics, documentation, two full rebuilds from an empty instance | Accepted |
 
 ## What we learned along the way
 
@@ -42,12 +42,32 @@ All six build phases are complete and accepted. Its ten scenarios pass, and the 
 - **Small design choices have side effects.** A record-naming choice caused one agent's clean-up to delete another's data.
 - **Keep one place changing code at a time.** Parallel edits to the same files had to be reconciled.
 
-## What remains
+## Results from the final run
 
-1. **Phase 4:** an agent confirms root causes and an agent approves changes, with six scenarios passing without any human or helper deciding.
-2. **Phase 5:** what happens when a fix fails, when a major incident occurs, when limits are reached, and when incident text tries to manipulate the agents.
-3. **Phase 6:** end-to-end metrics compared against known answers, documentation, and two full rebuilds from an empty instance.
-4. **Known limits to state honestly:** emergency changes are held and not approved, the fix catalog makes plan-writing trivial, and the data is synthetic.
+Twelve scenarios, run twice from an empty instance. The numbers describe this scripted test set, not a real service desk.
+
+| Measure | Value | Meaning |
+|---|---|---|
+| Detection recall | 1.0 | Every planted problem was found |
+| Detection precision | 0.81 | Some false alarms, the decoy among them |
+| Root-cause accuracy | 1.0 | Every confirmed cause was the right one |
+| Auto-approval rate | 0.6 | Agents approved 60% of changes and held or rejected the rest |
+| Failed after auto-approval | 0.5 | High by design: the test set injects failed deployments |
+| Held cases | 9, across 7 reasons | Each has a named reason recorded in ServiceNow |
+
+Three of five duration measures are reported as not measurable: incidents open on a simulated date while ServiceNow stamps resolution with the real date, and the two cannot honestly be subtracted.
+
+## More lessons from the second half
+
+- **An instance can disappear.** ServiceNow reclaimed the developer instance after about ten days without a sign-in to the developer site. The rebuild-from-nothing design made recovery a matter of hours, and exposed two manual setup steps that had to be repeated.
+- **Two builds on one instance interfere.** A second, independent agent on the same instance repeated the "every incident" damage and could have had its records deleted by the other build's clean-up.
+- **Standard roles bundle rights.** The role needed to publish a known error also allows editing a change. True least privilege was not achievable without altering the standard setup, so that one control is a check of the audit trail, and is documented as such.
+- **Record why, not only what.** Each approval carries its eight named checks; each hold names the facts behind it.
+- **Do not subtract one clock from another.** The honest answer for several durations was "not measurable".
+
+## Known limits
+
+Emergency and high-risk changes are held, not approved. The fix catalog supplies every change plan. A failed rollback has no live test. The data is synthetic.
 
 ## Where things are
 
@@ -55,5 +75,6 @@ All six build phases are complete and accepted. Its ten scenarios pass, and the 
 |---|---|
 | Design | [`docs/architecture/END_TO_END_ITSM.md`](architecture/END_TO_END_ITSM.md) |
 | Build instructions and the messages sent | [`prompts/`](../prompts/) in this repository and in `cocheuno/itsm-e2e-agents` |
+| Classroom case viewer | [`viewer/`](../viewer/) |
 | Evidence for each end-to-end phase | `docs/phase-reports/` and `docs/DISCOVERY.md` in `cocheuno/itsm-e2e-agents` |
 | Incident workflow | branch `e2e-incident` in `cocheuno/itscm-451z-agent` |

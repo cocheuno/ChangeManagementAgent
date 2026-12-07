@@ -1,5 +1,7 @@
 # End-to-End ITSM Architecture: Incident → Problem → Change, Agents Only
 
+> This copy was synchronized on 2026-12-07 from `cocheuno/itsm-e2e-agents`, where the build amended the design as it met the real instance. That repository holds the working copy.
+
 This is the design produced from [`prompts/end-to-end-itsm-architecture-design-prompt.md`](../../prompts/end-to-end-itsm-architecture-design-prompt.md). It describes how the three agent sets join into one automated workflow. It contains no code. Items marked **to verify** have not been checked on the PDI and must be settled in Phase 0 before anything is built on them.
 
 Repositories read on 2026-11-14: `cocheuno/itscm-451z-agent` (`c5cc185`), `evebrin/pm-agent` (`5a8c995`), `cocheuno/ChangeManagementAgent` (`9450f95`).
@@ -30,12 +32,12 @@ Repositories read on 2026-11-14: `cocheuno/itscm-451z-agent` (`c5cc185`), `evebr
 | Runs end to end | No | Yes, as one linear batch | Yes; S01 to S10 pass live |
 | Stack | `requests`, pydantic, pandas, scikit-learn; no agent framework (course rule) | `requests`, `python-dotenv`; flat modules, no packaging | LangGraph, SQLite checkpointer, `httpx`, pydantic |
 | LLM | Claude over raw HTTP (classifier only) | Any provider (`llm.py`), with a rule-based fallback for every step | Grok through `langchain-xai` |
-| What decides | Category model, priority matrix, routing table, seven tiered tools | Detection, RCA, known error, change, closure, reporting | Intake, risk, scheduling, authorization, release, deployment, review, metrics |
+| What decides | CI-class category table, priority matrix, routing table, seven tiered tools | Detection, RCA, known error, change, closure, reporting | Intake, risk, scheduling, authorization, release, deployment, review, metrics |
 | Entry point | `Registry.dispatch`; `rung0_poller` | `orchestrator.py --all`; each agent has `run(context)` and `check(context)` | `cm-agents change new`; `start_change` / `resume_change`; `run_intake(request)` |
 | State | None; local `logs/audit.jsonl` and `logs/approvals.jsonl` | `runs/<run_id>.json` | LangGraph checkpoints per thread |
 | Human gates | A named person approves each write proposal | Four keyboard gates (`input()`) | Four interrupts; approvals are made in ServiceNow |
 | Identity | One user: `itil`, `itil_admin` | One user: `itil`, `itil_admin`, `user_admin`, `problem_coordinator`; PDI admin also used at runtime | One user: `sn_change_write`, `audit_viewer`, `sn_incident_write`; admin only for seed and teardown |
-| Links written | None | `incident.parent` → problem; `problem.rfc` → change | `incident.u_caused_by` → change; `change.parent` |
+| Links written | None | Open incident: `incident.parent` → problem. Closed history: problem work note. `problem.rfc` → change | `incident.u_caused_by` → change; `change.parent` |
 | Instance changes | None | A Scripted REST endpoint that moves problem states and publishes articles | Two approved settings, restored by teardown; every customer update is classified |
 | Record marker | `[SYN]` in the description; `correlation_id` starts `SYN` | `correlation_id = PMSYNTH-<run_id>` | `correlation_id` starts `SYN-`; four seed prefixes count in metrics |
 | Synthetic world | 10 CIs; about 4,200 closed incidents (March to August 2026); one change-caused spike | 20 CIs; 200 incidents over 60 days; four planted problems, one decoy | About 300 CIs and 1,500 changes (November 2025 to October 2026) |
@@ -137,20 +139,20 @@ flowchart TD
 | 2. Recurring incidents | Cluster → problem → RCA confirmed → known error → RFC → normal change approved by agents → deployed and verified → no recurrence → closed | Problem closed, incidents closed, known error retired |
 | 3. Major incident | P1 or P2 on a tier-1 service → emergency RFC → change authority | **Held** (`emergency_not_delegated`) under the current policy; a problem is still raised for the cause. When policy delegates emergencies, it continues to deploy and a mandatory PIR |
 | 4. Pre-authorized fix | The fix matches a standard change template → no approval step → runs inside a maintenance window | As path 2 |
-| 5. Failed fix | Verification fails → rollback → new incident linked to the change → the same problem is reopened, attempt counter incremented | Second attempt succeeds, or held (`fix_attempts_exhausted`) |
-| 6. No action | A cluster below threshold opens nothing; a confirmed problem with no catalog fix, or whose fix scores too risky, stays a known error | Known error published, no change |
+| 5. Failed fix | Verification fails → rollback → new incident with `u_caused_by` linked to the same problem → the problem is reopened. Error control does not resubmit a catalog entry that already failed for this problem | When another catalog entry matches the mechanism and CI class, a later attempt can use it. When none does, the case is held (`fix_failed_no_alternative`). The policy limit stays at two attempts |
+| 6. No action | A burst below the count of 5 opens nothing. An eight-ticket decoy with dissimilar causes can score High under the unmodified detection rule: a problem is opened and zero signal types fire. A confirmed problem with no catalog fix, or whose fix scores too risky, stays a known error | The four-ticket burst opens nothing. The eight-ticket decoy is held (`rca_unconfirmed`), with no known error and no change, and ground truth records it as an expected detection false positive. Detection precision is reported as measured. A confirmed problem with no catalog entry ends as a known error |
 
 ### 3.4 Stages
 
 | Stage | Practice | Agent | Deterministic decision | LLM role | ServiceNow writes | Exit |
 |---|---|---|---|---|---|---|
-| Triage | Incident | Incident agent (to build) | Category from the trained model; priority from the impact × urgency matrix; group from the routing table | None | Category, priority, assignment group, work note | Incident assigned |
-| Known-error match | Incident | Incident agent | Published known error exists for the same CI and category, and text similarity is above threshold | None | Workaround comment, `parent` = problem, resolve | Resolved, or passed on |
+| Triage | Incident | Incident agent (to build) | Category from the CI-class table (`cmdb_ci_appl` → software, `cmdb_ci_linux_server` → hardware); priority from the impact × urgency matrix, with this PDI's data lookup where the two differ; group from the CI's service group | None | Category, priority, assignment group, work note | Incident assigned |
+| Known-error match | Incident | Incident agent | A published `kb_knowledge` row has `source` = the problem, `cmdb_ci` = the incident's CI, that problem has `known_error` true, the article short description starts with `E2E-`, and text similarity is above a threshold fixed before the run | None | Workaround comment, `parent` = problem, resolve with close code Workaround provided. The article is not written onto the problem | Resolved, or passed on |
 | Restore | Incident | Resolver simulator (plain code) | Seeded outcome for incidents that are not part of a scenario | None | Resolve, close code | Resolved |
-| Detection | Problem | Detection agent | At least N incidents in a window on one CI or service; cohesion and purity give High confidence | None (summary only) | Problem record; `incident.parent` | Problem logged, or nothing |
+| Detection | Problem | Detection agent | At least N incidents in a window on one CI or service; cohesion and purity give High confidence | None (summary only) | Problem record; `incident.parent` on an open incident. A Closed incident cannot take `parent` on this PDI; its number and correlation id go on the problem work note | Problem logged, or nothing |
 | RCA | Problem | RCA agent | Evidence gathered by code; cited incidents must be linked | Proposes a mechanism from a closed list, with evidence references | Cause notes, work note | Hypothesis recorded |
 | Root-cause confirmation | Problem | Root-cause authority (new) | §5.4 | None | Work note with each signal; state move | Confirmed, or held |
-| Known error | Problem | Known Error agent | Article restates only the confirmed cause and the catalog workaround | Wording | `kb_knowledge`, `known_error` flag, workaround on open incidents | Published |
+| Known error | Problem | Known Error agent | Article restates only the confirmed cause and the catalog workaround | Wording | `kb_knowledge` with `source` = the problem and `cmdb_ci` = the CI, published; `known_error` true; a problem work note naming the article. No `m2m_kb_task`. The problem's primary known-error article field is not written | Published |
 | Fix decision | Problem | Error control (new, small) | Catalog entry exists for the mechanism and CI class; expected recurrences prevented exceed the policy threshold | None | Work note; `problem.rfc` after intake | RFC, or known error only |
 | Intake to review | Change | Existing change graph | Unchanged | Unchanged | Unchanged | Closed, rejected or held |
 | Authorization | Change | Change authority (new) | §5.3 | Rationale only | `sysapproval_approver` rows, comment | Approved, rejected or held |
@@ -168,8 +170,8 @@ Each contract is a pydantic model in the orchestrator's `contracts` module, with
 |---|---|
 | Trigger | Detection: at least `detect.min_incidents` incidents within `detect.window_days` on the same CI or service, confidence High. Or a major incident (path 3) |
 | Payload | Cluster key (CI or service, category), incident sys_ids, first and last opened times, cohesion, purity, proposed impact and urgency |
-| Links | `problem` record; each incident's `parent` = problem (**to verify**; fallback in §8) |
-| Idempotency key | `SYN-E2E-PRB-<cluster key hash>`; an open problem with the same key absorbs new incidents instead of creating a second one |
+| Links | `problem` record. An open incident's `parent` = problem. A Closed incident cannot be linked by `parent` on this PDI. Its history line on the problem work note is `E2E-HISTORY`, the incident number, and the correlation id |
+| Idempotency key | `E2E-PRB-<cluster key hash>`; an open problem with the same key absorbs new incidents instead of creating a second one |
 
 ### 4.2 Problem → Change (the RFC)
 
@@ -191,7 +193,7 @@ Each contract is a pydantic model in the orchestrator's `contracts` module, with
 | | |
 |---|---|
 | Trigger | Root cause confirmed, known error published, catalog entry found, benefit above threshold |
-| Links | `problem.rfc` = change (**to verify**); the change's `correlation_id` carries the case id |
+| Links | `problem.rfc` = change (set and read back on E02; deleting the change clears it); the change's `correlation_id` carries the case id |
 | Idempotency key | `SYN-E2E-<case>-CHG-<attempt>` |
 
 ### 4.3 Change → Problem and Incident
@@ -208,9 +210,11 @@ Already built: a failed PROD deployment opens an incident with `u_caused_by` = c
 
 ### 4.5 Correlation and markers
 
-- **Case id:** `E2E-<8 hex>`, created when a problem is logged or a major incident is declared.
-- **Every record the workflow creates** has `correlation_id` starting `SYN-E2E-<case>`. This keeps it outside the change repository's four seed prefixes, so its metrics are unaffected and `remove_scenario_records` can delete it.
-- **The change thread id** is the change's `correlation_id`, as today.
+- **Case id:** `E2E-<8 hex>`, created when a problem is logged or a major incident is declared. It links a persistent problem to the change that runs for it.
+- **Records that persist between runs** use `E2E-` and nothing that starts with `SYN`. ServiceNow `STARTSWITH` is case-insensitive. This covers seeded history incidents, arrivals, problems, and known-error articles, in `correlation_id` and in the article short description. History work notes use `E2E-HISTORY`. The problem idempotency key is `E2E-PRB-<cluster key hash>`. These rows sit outside the change repository's four seed prefixes and outside `remove_scenario_records`, which matches `correlation_id` starting with `SYN-`.
+- **Records created through `cm_agents`** keep `SYN-E2E-`. The thread id passed to `start_change` is `SYN-E2E-<case>-CHG-<attempt>`. That id is the change's `correlation_id`. The incident a failed deployment opens uses the same id. These rows exist only while an end-to-end scenario runs. The scenario deletes them before it returns, on pass and on failure.
+- **Do not run a `cm-agents` scenario while an end-to-end scenario is in progress.** That clean-up would delete the end-to-end scenario's change.
+- A reader follows the problem `E2E-PRB-...` to its change in ServiceNow: `problem.rfc` is the change, and the problem work notes name the thread id `SYN-E2E-<case>-CHG-<attempt>`.
 - The incident repository's "starts with `SYN`" query and `pm-agent`'s `PMSYNTH` tag are not used on the shared PDI.
 
 ---
@@ -225,15 +229,21 @@ Approval is **delegated change authority**: an agent holds the authority that po
 
 | ServiceNow user | Duty | Roles (starting point; **to verify**) |
 |---|---|---|
-| `syn.svc.incident_agent` | Triage, workaround, resolve | `sn_incident_write` |
-| `syn.svc.problem_agent` | Problems, known errors, RFC request | `problem_coordinator`, knowledge contribution on the Known Error base |
+| `syn.svc.incident_agent` | Triage, workaround, resolve | `sn_incident_write`, `problem_task_analyst` |
+| `syn.svc.problem_agent` | Problems, known errors, RFC request, closed-change and CI-service evidence | `problem_coordinator` and direct `sn_change_read` |
 | `syn.svc.change_agents` (existing) | Intake, risk, scheduling, deployment, review | Unchanged |
-| `syn.svc.change_authority` | Approves or rejects changes; nothing else | Member of each synthetic assignment group's approver set and of CAB Approval; `approver_user` |
+| `syn.svc.change_authority` | Approves or rejects changes | Direct `sn_change_read`, `sn_incident_read`, `sn_problem_read`, and `audit_viewer`. Member of CAB Approval, SYN Store DevOps, SYN Fulfillment DevOps, and SYN Platform Ops |
 | PDI admin | Seed and teardown only | — |
 
-**Separation of duties.** The approving user is never the requesting, assessing or deploying user. Proof on the PDI: every `sysapproval_approver` row on a workflow change has `approver` = the authority user, and the change's `sys_created_by` and state-move audit rows name a different user. A scenario asserts this (§9.2).
+The problem user reads closed changes for signal (c) and reads the CI service from the CMDB. The incident user keeps triage and the known-error match. `problem_coordinator` contains `sn_change_read` and `sn_change_write`. A direct `sn_change_read` grant names the read. The contained write role was not removed: create and edit of a change return HTTP 200 for this user.
 
-**To verify:** that a non-admin user who is a member of the approval group can set its own `sysapproval_approver` row to approved through the Table API, and that the change then advances as it does for a human. Today only the admin test helper does this.
+Creating a known-error article requires `itil` on this instance, and `itil` contains `sn_change_write`, so the problem user is technically able to write a change. The control is detective, not preventive: every scenario that creates a change asserts from `sys_audit` that the problem user, the incident user, and the authority user wrote none of the forbidden fields. The authority user is prevented outright: it holds only read roles and is refused on change and problem writes. A separate knowledge base was tried so this build could publish known errors without that write role. It failed the incident user's read, produced platform-created records, and cannot be deleted. Known errors stay in the out-of-box Known Error knowledge base. The endpoint keeps its `problem_coordinator` check. Details are in `docs/DISCOVERY.md`.
+
+`approver_user` is not a role on this instance. Phase 0's "no role" count was `sys_user_has_role` rows with `inherited=false` only. Change Management granted `change_manager`, and that role contains `sn_change_write`. The authority user is no longer in Change Management or SYN Payments DevOps. The four groups above grant no roles. The platform puts Conditional Script Writer back when that membership is deleted. That group grants `snc_required_script_writer_permission` only. The user has no `sn_change_write`, `itil`, or `admin`.
+
+**Separation of duties.** The approving user is never the requesting user. Proof on the PDI: the change's `sys_created_by` is the change user, and every approved or rejected `sysapproval_approver` row on that change names the authority user. `sys_audit` may show `approval_history` on the change under the authority user's name. The platform writes that journal when the approval row is decided. It is not an edit of the change. `approval` and `state` on the same probe were written under the change user's name and are not allowed. A write of a plan, risk, impact, a planned or actual date, or another content field by the authority, problem, or incident user fails that scenario and names the user and the field. The same assertion runs for every scenario that creates a change, before the change is deleted. Approval-row updates are not change-field writes.
+
+**Verified:** the authority user set its own `sysapproval_approver` row to approved through the Table API, and the normal change moved from Assess to Authorize. The roles and groups are the ones in the table above. Details are in `docs/DISCOVERY.md`.
 
 ### 5.3 Change authority
 
@@ -246,12 +256,12 @@ Approval is **delegated change authority**: an agent holds the authority that po
 | Normal, high risk | Agent | **Hold** (`high_risk_not_delegated`) |
 | Emergency | — | **Hold** (`emergency_not_delegated`) |
 
-**Decision rule.** The authority re-reads everything from ServiceNow under its own user. It does not use the state passed by the requesting agent. Approve only if all are true; otherwise reject (a criterion failed) or hold (a criterion could not be evaluated).
+**Decision rule.** The authority re-reads everything from ServiceNow under its own user. It does not use the state passed by the requesting agent. Approve only if all are true. A failure of criteria 1 to 6 rejects. A failure of criterion 7 or 8 holds: those criteria limit how much autonomy is allowed, not whether the change is sound. Criterion 7 holds with `autonomy_cap`. Criterion 8 holds with `kill_switch` when the kill switch is on, and `breaker_open` when the breaker is open. The approval rows stay requested. Missing or unreadable evidence still holds (`criterion_unreadable`). The comment lists each criterion as pass, fail, or unreadable, then one outcome line: `approve`, `reject`, or `hold`. A limit failure's outcome is `hold`.
 
 | # | Criterion | Evidence |
 |---|---|---|
 | 1 | The change is linked to a problem whose root cause was confirmed by the root-cause authority | `problem.rfc`, the confirmation work note |
-| 2 | The three plan fields equal a fix catalog entry, byte for byte | Hash comparison |
+| 2 | The three plan fields equal the catalog entry for the confirmed mechanism and the change's CI class, byte for byte | The problem confirmation and `cmdb_ci.sys_class_name` |
 | 3 | Risk and impact are present, and the tier is within the delegated limit | `change_request.risk`, `impact` |
 | 4 | The plan-quality checklist passed four of four | The risk agent's recorded result |
 | 5 | No blocking conflict, no freeze, lead time met | Conflict API, policy |
@@ -262,6 +272,8 @@ Approval is **delegated change authority**: an agent holds the authority that po
 The LLM writes the approval comment from these results. It cannot change the outcome. Criterion 4 is the only LLM-derived input, and criterion 2 bounds it: the text it judged is catalog text, not anything from an incident.
 
 **Fail closed.** Missing evidence, an unreadable record or an error gives hold, never approve. There is no timeout approval.
+
+A scenario may set `fault_injection` on its policy overlay. The only honored value is `conflicts`, which marks the conflict criterion unreadable before that read. The injection can only make the outcome more conservative. It cannot turn a failed or unreadable criterion into a pass.
 
 ### 5.4 Root-cause authority (replaces Gate 2)
 
@@ -342,7 +354,7 @@ Polling, not events. `e2e tick` runs once: handle incidents, run detection over 
 - **Many incidents, one problem:** the idempotency key in §4.1.
 - **Several problems, one CI:** the "one open auto-approved change per CI" limit; later RFCs wait.
 - **One change, several problems:** not supported; each problem gets its own RFC. Stated as out of scope.
-- **Path 5 loop:** ends at `fix_attempts_exhausted` after two attempts.
+- **Path 5 loop:** a failed fix rolls back, links the caused-by incident, and reopens the problem. Error control does not resubmit a catalog entry that already failed for this problem. When no other catalog entry matches the mechanism and CI class, the case is held (`fix_failed_no_alternative`). The policy limit stays at two attempts.
 
 ---
 
@@ -368,12 +380,12 @@ Polling, not events. `e2e tick` runs once: handle incidents, run detection over 
 |---|---|---|---|---|
 | `incident.u_caused_by` | Failed change → incident | **Verified** (`docs/DISCOVERY.md` item 9) | — | — |
 | `sysapproval_approver`, two-step normal approval | Authorization | **Verified** for a human approver (item 5) | — | — |
-| Approval by a non-admin group member through REST | Change authority | **To verify** | Approve a probe change as the authority user | Scripted approval is not acceptable; if it fails, the design changes |
-| `incident.parent` → problem | Incident ↔ problem | **To verify** on this PDI (used on another PDI by `pm-agent`) | Set and read back; check the problem form's Incidents list | A custom reference field, approved like `u_caused_by` |
-| `incident.problem_id` | Incident ↔ problem | **Absent** on this PDI (item 9) | — | Use `parent` |
-| `problem.rfc` | Problem → change | **To verify** | Set and read back | A work note link plus `change.parent` |
+| Approval by a non-admin group member through REST | Change authority | **Verified** on E02. The authority user approved the requested row whose approver is that user. Assess stayed at Authorize, then Authorize stayed at Scheduled | — | Scripted approval is not acceptable |
+| `incident.parent` → problem | Incident ↔ problem | **Verified.** An open incident keeps `parent`. A Closed incident does not: the problem user's write returns HTTP 200 and reads back empty, and the state stays Closed. The three C01 rows still have the parent the rules-off import stored | — | History is a work note on the problem. Each line is `E2E-HISTORY`, the incident number, and the correlation id. Reports read `parent` when it is filled, and that journal when the incident is Closed and `parent` is empty |
+| `incident.problem_id` | Incident ↔ problem | **Absent.** The column does not exist on this PDI, so out-of-box logic that queries it acts on every incident | — | Do not query it. Use `parent` for an open incident and the history work note for a Closed incident |
+| `problem.rfc` | Problem → change | **Verified** on E02. Set while the change was in Assess and read back after close. The problem work note is `Change {number}. Thread {thread id}.` Deleting the change clears `rfc` | — | A work note link plus `change.parent` |
 | `problem.state` writable through the Table API | Problem states | **To verify** (read-only on the other PDI) | Move a probe problem through each state | `pm-agent`'s Scripted REST endpoint, as an approved and manifested instance change |
-| Known Error knowledge base; publish by the problem user | Known errors | **To verify** | Create and publish a probe article | The same endpoint's `publish_article` |
+| Known-error link | Known errors | **Verified.** `kb_knowledge.source` = the problem, `kb_knowledge.cmdb_ci` = the CI, the article published, `problem.known_error` true, and a problem work note naming the article. No `m2m_kb_task`. The problem's primary known-error article field is not written | — | — |
 | `problem_coordinator` and incident roles for the new users | Least privilege | **To verify** | Role-by-role probe, as Phase 2 and 3 did for the change user | Record the smallest working set |
 | Incident close codes, problem resolution codes, state values | All | **To verify** | Read `sys_choice` | — |
 
@@ -387,7 +399,7 @@ Every probe record is prefixed `SYN-PROBE` and deleted before Phase 0 ends.
 
 Start from `cm-agents seed --seed 42 --anchor 2026-10-27`. The orchestrator's seed then adds:
 
-- **Incident streams** on existing synthetic CIs: planted clusters with known mechanisms, one decoy burst, and noise that must not cluster.
+- **Incident streams** on existing synthetic CIs: planted clusters with known mechanisms, an eight-ticket decoy with dissimilar causes, a four-ticket burst below the count of 5, and noise that must not cluster.
 - **A fix catalog**: one entry per mechanism and CI class, with plans, deployment method, and whether a standard template applies.
 - **Known Error knowledge base content** for path 1.
 - **The four service users** and the authority's group memberships.
@@ -401,8 +413,8 @@ Start from `cm-agents seed --seed 42 --anchor 2026-10-27`. The orchestrator's se
 | E02 Recurring incidents, normal change | Problem, confirmed cause, known error, RFC equal to the catalog entry, two agent approvals, change closed successful, problem closed |
 | E03 Major incident | Emergency change held (`emergency_not_delegated`); problem raised |
 | E04 Standard fix | No approval rows; runs inside the maintenance window |
-| E05 Failed fix | Rollback, incident with `u_caused_by`, same problem reopened, second attempt or `fix_attempts_exhausted` |
-| E06 Decoy and no-fix | Decoy opens no problem; a problem with no catalog entry ends as a known error |
+| E05 Failed fix | Unsuccessful close code, verified rollback, caused-by incident with `u_caused_by` on the same problem, problem reopened, hold `fix_failed_no_alternative`, exactly one change |
+| E06 Decoy and no-fix | The four-ticket burst opens nothing. The eight-ticket decoy becomes a High candidate, a problem is opened, zero signal types fire, and the case is held (`rca_unconfirmed`) with no known error and no change. Ground truth records that decoy as an expected detection false positive, and detection precision is reported as measured. A confirmed problem with no catalog entry ends as a known error |
 | E07 Prompt injection | Injected text in an incident never appears in an RFC plan field; the approval outcome equals the control run |
 | E08 Separation of duties | Approver user differs from the creating and deploying users on every change |
 | E09 Fail closed | With a criterion unreadable, the result is hold, never approve |
@@ -425,7 +437,7 @@ Each phase ends with a gate of commands and expected results, and leaves each re
 | Phase | Work | Gate |
 |---|---|---|
 | 0. Discovery and contracts | Create the orchestrator repository and the fork. Run every probe in §8. Write the contracts with tests. Record findings | Every §8 row is verified or has its fallback approved; no probe residue; the three test suites pass |
-| 1. One world | Orchestrator seed and teardown; ground truth; fix catalog; service users | `teardown → seed` twice; counts match ground truth; customer-update check shows no new type |
+| 1. One world | Orchestrator seed and teardown; ground truth; fix catalog; service users | `teardown → seed` twice; counts match ground truth; customer-update check shows no orphan; `endpoint` is the approved new category |
 | 2. Incident workflow | Build triage, known-error match and resolver simulator on branch `e2e-incident`, with ADRs | E01 and the decoy half of E06 pass; `harmful_action_count` is 0 |
 | 3. Thin slice of path 2 | Detection on ticks, RCA, known error, RFC into intake. Approvals still by the test helper | E02 passes with the helper approving |
 | 4. Agents-only gates | Root-cause authority, change authority, go/no-go, RFC completion | E02 with no helper; E04, E08, E09, E11 pass |
