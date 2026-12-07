@@ -8,6 +8,18 @@ A read-only classroom tool that replays one end-to-end case and shows, for each 
 2. Pick a case from the list at the top, or choose **Open case file…** to load a `.json` case file from disk.
 3. Step through with **Next** and **Back**, or the keys Right arrow, Space, Left arrow, Home and End. Click any block to jump to it.
 
+## Three tools
+
+| Tool | How to use it | What it shows |
+|---|---|---|
+| **Follow** | Type any text in the Follow box, click a record number under a step's title, or click "follow this text" beside an incident's description | Every step that contains that text is outlined and the rest fade. A bar lists the steps and lanes where it appears and where it was last seen |
+| **Records read and written** | Shown under each step's title | The incident, problem, article and change numbers that step read or wrote. Click one to follow it |
+| **Compare with** | Choose a second case | A summary table of both cases and both stages on one screen. The first case is stepped through; the second is shown complete, and its blocks can be clicked |
+
+Several case files can be opened at once. A case that carries a list of discrepancies shows it under its title: these are places where an agent's log and ServiceNow disagreed, and the viewer shows what ServiceNow recorded.
+
+A lesson plan built on these tools is in [`docs/CASE_VIEWER_LESSON_PLAN.md`](../docs/CASE_VIEWER_LESSON_PLAN.md).
+
 ## Reading the screen
 
 | On screen | Meaning |
@@ -30,7 +42,7 @@ A read-only classroom tool that replays one end-to-end case and shows, for each 
 - **E09:** one piece of evidence cannot be read, so the approver holds.
 - **E11:** the evidence disagrees, so no cause is confirmed.
 
-These three were assembled by hand from the Phase 4 gate report in `cocheuno/itsm-e2e-agents`. Record numbers, signals, checks and outcomes are as reported there. The steps are in order, but step times were not measured. They were not produced by an exporter; that is the next piece to build.
+These three were assembled by hand from the Phase 4 gate report in `cocheuno/itsm-e2e-agents`. Record numbers, signals, checks and outcomes are as reported there. The steps are in order, but step times were not measured. They were not produced by the exporter. Real case files come from `e2e scenario run <scenario> --export` in `cocheuno/itsm-e2e-agents`.
 
 ## Case file format
 
@@ -45,6 +57,7 @@ A JSON object with `title`, an optional `note`, and a list of `events`. Each eve
 | `user`, `when` | Optional: the ServiceNow user, and the simulated time |
 | `handoff_from` | Optional: the `id` of the event this one was handed from |
 | `inputs`, `outputs` | Lists of `{label, value, tag}`; `tag` is `servicenow`, `code` or `ai` |
+| `discrepancies` | Optional, top level: a list of text lines |
 | `rule` | Optional: `{name, tag, checks, outcome}`; each check is `{name, result, tag, detail}` with `result` `pass`, `fail` or anything else for "not evaluated" |
 
 All text is shown as plain text. The viewer never interprets it as markup.

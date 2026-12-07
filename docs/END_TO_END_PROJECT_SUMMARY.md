@@ -76,5 +76,6 @@ Emergency and high-risk changes are held, not approved. The fix catalog supplies
 | Design | [`docs/architecture/END_TO_END_ITSM.md`](architecture/END_TO_END_ITSM.md) |
 | Build instructions and the messages sent | [`prompts/`](../prompts/) in this repository and in `cocheuno/itsm-e2e-agents` |
 | Classroom case viewer | [`viewer/`](../viewer/) |
+| Lesson plan for the viewer | [`docs/CASE_VIEWER_LESSON_PLAN.md`](CASE_VIEWER_LESSON_PLAN.md) |
 | Evidence for each end-to-end phase | `docs/phase-reports/` and `docs/DISCOVERY.md` in `cocheuno/itsm-e2e-agents` |
 | Incident workflow | branch `e2e-incident` in `cocheuno/itscm-451z-agent` |
