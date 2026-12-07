@@ -102,6 +102,7 @@
   <label class="inline">Compare with <select id="pick2" aria-label="Second case"></select></label>
   <label class="inline">Follow <input id="follow" type="search" placeholder="text or a record number" aria-label="Follow text or a record"></label>
   <span class="spacer"></span>
+  <button id="words" type="button" title="Switch between plain English and the agents' own terms">Show original terms</button>
   <button id="theme" type="button">Dark</button>
 </header>
 <div id="stages"></div>
@@ -111,6 +112,7 @@
   <span><b>Red striped box</b> a hold or a refusal</span>
   <span><b>Dashed box</b> the simulated world, not an agent</span>
   <span><b>Arrow</b> a handoff between practices</span>
+  <span><b>Hover</b> over reworded text to see the original term</span>
 </div>
 <div id="followBar" hidden></div>
 <div id="bar">
@@ -143,9 +145,101 @@ const FOLLOWABLE = new Set(["description", "short description", "incident text"]
 const CELL = 84, LANE_H = 62, NAME_W = 172;
 const NS = "http://www.w3.org/2000/svg";
 
+/* Plain-English wording. Case files carry the agents' own codes and ServiceNow's field values.
+   Each entry replaces one of them with words a newcomer can read. Longer codes come before shorter ones. */
+const GLOSSARY = [
+  // causes the agents can name
+  ["log_rotation_stopped", "log files were no longer cleared and filled the disk"],
+  ["archive_growth", "old data piled up until storage ran out"],
+  ["stale_feature_flag", "a setting was left on an old value"],
+  ["worker_not_restarted", "a background process was not restarted after an update"],
+  ["connection_pool_exhausted", "all database connections were in use"],
+  ["cache_not_cleared", "an out-of-date saved copy was still being served"],
+  ["weekend_batch_lock", "a weekend job blocked updates"],
+  ["checkout_saturation", "the store took on more buyers than it could handle"],
+  ["service_account_key_stale", "a scheduled job's sign-in details were out of date"],
+  // reasons a case is held
+  ["rca_unconfirmed", "the cause could not be confirmed"],
+  ["criterion_unreadable", "one of the checks could not be carried out"],
+  ["emergency_not_delegated", "agents are not allowed to approve emergency changes"],
+  ["high_risk_not_delegated", "agents are not allowed to approve high-risk changes"],
+  ["fix_failed_no_alternative", "the fix failed and there is no other fix to try"],
+  ["open_auto_approved_per_ci", "only one automatically approved change may be open on a component at a time"],
+  ["auto_approved_normal_per_service_per_7_days", "no more than two automatic approvals for one service in seven days"],
+  ["kill_switch_breaker", "Approvals are not switched off or paused"],
+  ["kill_switch", "automatic approvals are switched off"],
+  ["autonomy_cap", "the limit on automatic approvals was reached"],
+  ["breaker_open", "approvals are paused after a failed change"],
+  ["rollback_failed", "undoing the change did not work"],
+  ["rfc_incomplete", "the change request was missing information"],
+  // the eight approval checks
+  ["linked_problem", "Linked to a problem whose cause was confirmed"],
+  ["catalog_plans", "The plans match the approved fix exactly"],
+  ["risk_impact", "The risk is low enough for an agent to approve"],
+  ["plan_quality_failed_check", "plan quality checks failed"],
+  ["plan_quality", "The plans are complete and clear"],
+  ["conflict_freeze_lead", "No scheduling clash, no change freeze, and enough notice"],
+  ["open_priority", "No urgent incident is open on the service"],
+  ["autonomy_limits", "Within the limits on automatic approvals"],
+  // the four kinds of evidence for a cause
+  [/\bSignal a\b/g, "Clue in the incident notes"],
+  [/\bSignal b\b/g, "Same weekday, week after week"],
+  [/\bSignal c\b/g, "A change was made just before"],
+  [/\bSignal d\b/g, "Only this component is affected"],
+  [/\bFired: /g, "Evidence found: "],
+  // who acted
+  ["syn.svc.incident_agent", "the incident agent"],
+  ["syn.svc.problem_agent", "the problem agent"],
+  ["syn.svc.change_agents", "the change agents"],
+  ["syn.svc.change_authority", "the approving agent"],
+  // agent note prefixes
+  [/\[agent:[a-z_]+\]\s*/g, ""],
+  [/\bgo_no_go: (go|no-go) by go_no_go:/g, "Go or no-go decision: $1, because"],
+  ["go_no_go", "go or no-go decision"],
+  ["E2E-HISTORY", "Earlier incident"],
+  // record states, as ServiceNow numbers them
+  [/\bstate -5\b/g, "state New"], [/\bstate -4\b/g, "state Assess (first approval)"],
+  [/\bstate -3\b/g, "state Authorize (final approval)"], [/\bstate -2\b/g, "state Scheduled"],
+  [/\bstate -1\b/g, "state Implement"], [/\bstate 0\b/g, "state Review"],
+  [/\bstate 101\b/g, "state New"], [/\bstate 102\b/g, "state Assess"],
+  [/\bstate 103\b/g, "state Root cause analysis"], [/\bstate 104\b/g, "state Fix in progress"],
+  [/\bstate 106\b/g, "state Resolved"], [/\bstate 107\b/g, "state Closed"],
+  [/\bnot_required\b/g, "no longer needed"],
+  [/\bnot_measurable\b/g, "cannot be measured"],
+  // technical names for kinds of component
+  ["cmdb_ci_linux_server", "Linux server"], ["cmdb_ci_appl", "application"],
+  ["cmdb_ci_service", "business service"], ["cmdb_ci", "component"],
+  // abbreviations
+  [/\bCIs\b/g, "components"], [/\bCI\b/g, "component"],
+  [/\bCMDB\b/g, "inventory of components"],
+  [/\bRFC\b/g, "request for change"],
+  [/\bRCA\b/g, "root-cause analysis"],
+  [/\bCAB\b/g, "change approval board"],
+  [/\bP1 or P2\b/g, "urgent"], [/\bP1\b/g, "top-priority"], [/\bP2\b/g, "high-priority"],
+  [/\bPROD\b/g, "the live system"], [/\bSTAGE\b/g, "the staging system"],
+  [/\bSLA\b/g, "agreed response time"],
+  [/\bLLM\b/g, "AI model"],
+  [/\bu_caused_by\b/g, "caused-by-change link"],
+  [/\bsys_created_on\b/g, "time created"], [/\bsys_updated_by\b/g, "last changed by"],
+  [/\bopened_at\b/g, "time opened"], [/\bresolved_at\b/g, "time resolved"], [/\bclosed_at\b/g, "time closed"],
+];
+const SNAKE = /\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g;
+function plain(text) {
+  let out = String(text ?? "");
+  GLOSSARY.forEach(([from, to]) => {
+    out = typeof from === "string" ? out.split(from).join(to) : out.replace(from, to);
+  });
+  // Any code left over, such as some_new_reason, at least loses its underscores.
+  out = out.replace(SNAKE, (word) => word.replace(/_/g, " "));
+  // "hold <reason>" reads better as a sentence once the reason is in words.
+  return out.replace(/\bHold (?=[a-z])/g, "Held because ").replace(/\bhold (?=[a-z])/g, "held because ");
+}
+/* The wording to show: plain English unless the instructor asks for the original terms. */
+function say(text) { return view.plain ? plain(text) : String(text ?? ""); }
+
 let cases = [];
 // "a" is the case being stepped through. "b" is the optional comparison case, shown complete.
-const view = { a: null, b: null, step: 0, focus: "a", bSel: 0, query: "" };
+const view = { a: null, b: null, step: 0, focus: "a", bSel: 0, query: "", plain: true };
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) {
@@ -166,7 +260,7 @@ function validate(data) {
   return data;
 }
 
-function name(data, i) { return data.title || data.case_id || `Case ${i + 1}`; }
+function name(data, i) { return say(data.title || data.case_id || `Case ${i + 1}`); }
 
 /* Every piece of text an event carries, for searching. */
 function texts(ev) {
@@ -181,7 +275,8 @@ function texts(ev) {
 function matches(ev, query) {
   if (!query) return false;
   const needle = query.toLowerCase();
-  return texts(ev).some((text) => String(text).toLowerCase().includes(needle));
+  // Search the wording on screen and the original, so a code or its plain form both find the step.
+  return texts(ev).some((text) => String(text).toLowerCase().includes(needle) || plain(text).toLowerCase().includes(needle));
 }
 function records(items) {
   const found = new Set();
@@ -204,12 +299,13 @@ function stats(data) {
     s.ai += tagged.filter((item) => item.tag === "ai").length;
   });
   const end = data.events[data.events.length - 1];
-  s.last = (end.rule && end.rule.outcome) ? `${end.title} (${end.rule.outcome})` : end.title;
+  s.last = say((end.rule && end.rule.outcome) ? `${end.title} (${end.rule.outcome})` : end.title);
   return s;
 }
 
 function highlight(node, text, query) {
-  const value = String(text ?? "");
+  const value = say(text);
+  if (view.plain && value !== String(text ?? "")) node.title = `Original: ${text}`;
   if (!query) { node.textContent = value; return; }
   const lower = value.toLowerCase(), needle = query.toLowerCase();
   let from = 0, at = lower.indexOf(needle);
@@ -228,7 +324,7 @@ function buildStage(which) {
   const wrap = el("div");
   const head = el("div", "caseHead");
   head.append(el("div", "caseTitle", (view.b ? (which === "a" ? "A · " : "B · ") : "") + name(data, 0)));
-  if (data.note) head.append(el("div", "caseNote", data.note));
+  if (data.note) head.append(el("div", "caseNote", say(data.note)));
   const s = stats(data);
   const facts = el("div", "facts");
   [["steps", s.steps], ["decisions", s.decisions], ["holds or refusals", s.refusals], ["handoffs", s.handoffs], ["items from the AI", s.ai]]
@@ -239,7 +335,7 @@ function buildStage(which) {
     const disc = el("details", "disc");
     disc.append(el("summary", null, `${data.discrepancies.length} place(s) where a log and ServiceNow disagreed. ServiceNow is shown.`));
     const list = el("ul");
-    data.discrepancies.forEach((line) => list.append(el("li", null, line)));
+    data.discrepancies.forEach((line) => list.append(el("li", null, say(line))));
     disc.append(list);
     wrap.append(disc);
   }
@@ -251,7 +347,7 @@ function buildStage(which) {
     const row = el("div", "lane");
     const label = el("div", "laneName", lane.name);
     const users = [...new Set(data.events.filter((ev) => ev.lane === lane.id && ev.user).map((ev) => ev.user))];
-    label.append(el("small", null, users.length ? users.join(", ") : lane.sub));
+    label.append(el("small", null, users.length && !view.plain ? users.join(", ") : lane.sub));
     label.style.color = `var(--${lane.id})`;
     const cells = el("div", "cells");
     for (let i = 0; i < count; i++) {
@@ -262,7 +358,7 @@ function buildStage(which) {
         blk.type = "button";
         blk.style.setProperty("--c", `var(--${lane.id})`);
         blk.dataset.i = i;
-        blk.title = ev.title || "";
+        blk.title = say(ev.title || "");
         blk.addEventListener("click", () => {
           view.focus = which;
           if (which === "a") view.step = i; else view.bSel = i;
@@ -358,7 +454,7 @@ function follow(text) {
 
 function itemNode(item) {
   const node = el("div", "item");
-  const lab = el("div", "lab", item.label || "");
+  const lab = el("div", "lab", say(item.label || ""));
   if (item.tag && TAGS[item.tag]) lab.append(el("span", `tag ${item.tag}`, TAGS[item.tag]));
   if (item.value && FOLLOWABLE.has(String(item.label || "").toLowerCase())) {
     const link = el("button", "link", "follow this text");
@@ -454,7 +550,7 @@ function render() {
   head.style.color = ev.kind === "refusal" ? "var(--fail)" : `var(--${lane.id})`;
   highlight(head, `${view.b ? view.focus.toUpperCase() + " · " : ""}${index + 1}. ${ev.title || ""}`, view.query);
   const bits = [lane.name];
-  if (ev.user) bits.push(`acting as ${ev.user}`);
+  if (ev.user) bits.push(view.plain && plain(ev.user) !== ev.user ? `done by ${plain(ev.user)}, signed in as ${ev.user}` : `signed in as ${ev.user}`);
   if (ev.when) bits.push(`time recorded ${ev.when}`);
   const sub = el("div", null, bits.join(" · "));
   sub.id = "cardSub";
@@ -480,7 +576,8 @@ function render() {
           row.append(el("span", `lamp ${state}`), label);
           if (check.tag && TAGS[check.tag]) row.append(el("span", `tag ${check.tag}`, TAGS[check.tag]));
           const detail = el("span", "res");
-          highlight(detail, check.detail || (state ? "" : check.result || ""), view.query);
+          const unknown = { none: "no evidence either way", unreadable: "could not be checked" }[check.result] || check.result || "";
+          highlight(detail, check.detail || (state ? "" : unknown), view.query);
           row.append(detail);
           lights.append(row);
         });
@@ -555,6 +652,12 @@ $("theme").addEventListener("click", () => {
   render();
 });
 // Drop focus after a choice so the arrow keys step through the case again.
+$("words").addEventListener("click", () => {
+  view.plain = !view.plain;
+  $("words").textContent = view.plain ? "Show original terms" : "Show plain English";
+  fillPickers();
+  build();
+});
 $("pick").addEventListener("change", (event) => { event.target.blur(); show(Number(event.target.value)); });
 $("pick2").addEventListener("change", (event) => {
   event.target.blur();

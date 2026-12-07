@@ -8,6 +8,15 @@ A read-only classroom tool that replays one end-to-end case and shows, for each 
 2. Pick a case from the list at the top, or choose **Open case file…** to load a `.json` case file from disk.
 3. Step through with **Next** and **Back**, or the keys Right arrow, Space, Left arrow, Home and End. Click any block to jump to it.
 
+## Plain English
+
+Case files carry the agents' own codes and ServiceNow's field values, such as `rca_unconfirmed`, `conflict_freeze_lead`, `state -4` or `CI`. The viewer rewords these into plain English as it displays them: "the cause could not be confirmed", "No scheduling clash, no change freeze, and enough notice", "state Assess (first approval)", "component".
+
+- Hover over reworded text to see the original term.
+- **Show original terms**, in the top right, switches the rewording off, for when you want the class to see exactly what was recorded.
+- Follow finds a step whether you type the plain wording or the original code.
+- The case file is never changed. The rewording is a list near the top of the script in `case_viewer.html`, named `GLOSSARY`; add a line there for any term that still reads badly. A code the list does not know is shown with its underscores turned into spaces.
+
 ## Three tools
 
 | Tool | How to use it | What it shows |

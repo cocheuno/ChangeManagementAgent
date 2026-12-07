@@ -29,6 +29,8 @@ Do a dry run. The step numbers below are not given because they depend on the ex
 5. **Find your stopping points** in each case (see the tables below) and write down the step numbers.
 6. **Have the three built-in samples as a fallback.** They are always in the list, even with no files loaded.
 
+The viewer rewords the agents' codes and abbreviations into plain English. **Show original terms**, top right, turns that off; hovering over reworded text shows the original. Leave it on for the class unless you want to make a point about what was literally recorded.
+
 Controls: **Next** or the right arrow or Space advances one step; **Back** or the left arrow goes back; clicking a block jumps to it. After choosing from a list, the arrow keys work again straight away.
 
 ## Session outline
