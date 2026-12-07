@@ -8,51 +8,66 @@
   :root {
     --bg: #f7f7f5; --panel: #ffffff; --ink: #1c1d21; --muted: #5d6068; --line: #d9dadd;
     --incident: #1f6feb; --problem: #8250df; --change: #b35900; --approver: #1a7f37; --world: #6e7781;
-    --sn: #0b6bcb; --code: #57606a; --ai: #bf3989; --pass: #1a7f37; --fail: #cf222e; --dark: #c9ccd1;
+    --sn: #0b6bcb; --code: #57606a; --ai: #bf3989; --pass: #1a7f37; --fail: #cf222e; --dark: #c9ccd1; --hit: #ffe066;
   }
   :root[data-theme="dark"] {
     --bg: #14161a; --panel: #1d2026; --ink: #eceef2; --muted: #a2a7b1; --line: #343943;
     --incident: #6cb0ff; --problem: #c4a2ff; --change: #f0a35a; --approver: #5fd17e; --world: #9aa3ad;
-    --sn: #6cb0ff; --code: #b4bac4; --ai: #ff8fc9; --pass: #5fd17e; --fail: #ff7b72; --dark: #454b56;
+    --sn: #6cb0ff; --code: #b4bac4; --ai: #ff8fc9; --pass: #5fd17e; --fail: #ff7b72; --dark: #454b56; --hit: #7a6200;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 system-ui, "Segoe UI", sans-serif; }
-  header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
-  h1 { font-size: 20px; margin: 0 8px 0 0; }
-  select, button, .file { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  h1 { font-size: 20px; margin: 0 6px 0 0; }
+  select, button, .file, input[type=search] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
+  select, button, .file { cursor: pointer; }
+  select { max-width: 340px; }
   button:hover, .file:hover { border-color: var(--muted); }
   button:disabled { opacity: .4; cursor: default; }
   .file input { display: none; }
+  label.inline { color: var(--muted); font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  input[type=search] { width: 250px; }
   .spacer { flex: 1; }
-  #caseTitle { padding: 12px 18px 0; font-size: 22px; font-weight: 650; }
-  #caseNote { padding: 2px 18px 8px; color: var(--muted); font-size: 15px; }
-  #stageWrap { overflow-x: auto; padding: 6px 18px 4px 0; }
-  #stage { position: relative; width: max-content; min-width: 100%; }
+  .caseHead { padding: 10px 18px 0; }
+  .caseTitle { font-size: 21px; font-weight: 650; }
+  .caseNote { color: var(--muted); font-size: 14px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px; margin-top: 2px; }
+  .facts b { font-variant-numeric: tabular-nums; }
+  details.disc { margin: 4px 18px 0; font-size: 15px; }
+  details.disc summary { cursor: pointer; color: var(--fail); font-weight: 600; }
+  details.disc li { overflow-wrap: anywhere; }
+  .stageWrap { overflow-x: auto; padding: 6px 18px 4px 0; }
+  .stage { position: relative; width: max-content; min-width: 100%; }
   .lane { display: flex; align-items: center; height: 62px; border-bottom: 1px dashed var(--line); }
   .lane:last-of-type { border-bottom: 0; }
-  .laneName { width: 138px; padding-left: 18px; flex: none; align-self: stretch; display: flex; flex-direction: column; justify-content: center; font-weight: 650; font-size: 16px; line-height: 1.2; position: sticky; left: 0; background: var(--bg); z-index: 2; padding-right: 8px; }
-  .laneName small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .laneName { width: 172px; padding-left: 18px; flex: none; align-self: stretch; display: flex; flex-direction: column; justify-content: center; font-weight: 650; font-size: 16px; line-height: 1.2; position: sticky; left: 0; background: var(--bg); z-index: 2; padding-right: 8px; }
+  .laneName small { font-weight: 400; color: var(--muted); font-size: 11.5px; overflow-wrap: anywhere; }
   .cells { display: flex; }
   .cell { width: 84px; height: 62px; flex: none; display: flex; align-items: center; justify-content: center; }
   .blk { width: 70px; height: 44px; border: 3px solid var(--c); color: var(--c); background: var(--panel); border-radius: 10px;
-         display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; cursor: pointer; padding: 0; position: relative; z-index: 1; }
+         display: flex; align-items: center; justify-content: center; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; padding: 0; position: relative; z-index: 1; }
   .blk.decision { border-radius: 22px; border-style: double; border-width: 6px; }
   .blk.refusal { border-color: var(--fail); color: var(--fail); border-radius: 2px; background: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--fail) 14%, transparent) 7px 14px), var(--panel); }
   .blk.world { border-style: dashed; }
   .blk.sel { background: var(--c); color: var(--panel); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 30%, transparent); }
   .blk.refusal.sel { background: var(--fail); color: var(--panel); }
   .blk.future { visibility: hidden; }
-  svg#arrows { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
-  #legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 4px 18px 10px; color: var(--muted); font-size: 14px; }
-  #legend span b { color: var(--ink); }
-  #bar { display: flex; gap: 10px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--panel); }
+  .blk.dim { opacity: .22; }
+  .blk.hit { outline: 4px solid var(--hit); outline-offset: 3px; }
+  svg.arrows { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 0; }
+  #legend { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 2px 18px 8px; color: var(--muted); font-size: 14px; }
+  #legend b { color: var(--ink); }
+  #followBar { padding: 6px 18px; background: color-mix(in srgb, var(--hit) 35%, var(--panel)); border-top: 1px solid var(--line); font-size: 16px; }
+  #bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--panel); }
   #stepLabel { font-variant-numeric: tabular-nums; min-width: 110px; }
   #card { padding: 10px 18px 30px; }
   #cardHead { font-size: 24px; font-weight: 700; margin-bottom: 2px; }
-  #cardSub { color: var(--muted); margin-bottom: 12px; }
+  #cardSub { color: var(--muted); margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 10px; font-size: 15px; color: var(--muted); }
+  .chip { font: inherit; font-size: 14px; padding: 2px 10px; border-radius: 999px; }
   .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
   @media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
-  .col { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-height: 120px; }
+  .col { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; min-height: 110px; }
   .col h3 { margin: 0 0 8px; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .item { padding: 6px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
   .item:first-of-type { border-top: 0; }
@@ -60,6 +75,8 @@
   .item .val { font-size: 18px; white-space: pre-wrap; }
   .tag { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 1px 9px; margin-left: 6px; border: 1.5px solid var(--t); color: var(--t); vertical-align: middle; }
   .tag.servicenow { --t: var(--sn); } .tag.code { --t: var(--code); } .tag.ai { --t: var(--ai); }
+  .link { font: inherit; font-size: 13px; border: 0; background: none; color: var(--sn); text-decoration: underline; padding: 0 0 0 8px; cursor: pointer; }
+  mark { background: var(--hit); color: inherit; border-radius: 3px; padding: 0 1px; }
   .rule { font-size: 18px; margin-bottom: 8px; }
   .lights { display: flex; flex-direction: column; gap: 3px; }
   .light { display: flex; align-items: center; gap: 10px; font-size: 17px; }
@@ -68,28 +85,36 @@
   .lamp.fail { background: var(--fail); border-color: var(--fail); }
   .light .res { color: var(--muted); font-size: 14px; }
   .outcome { margin-top: 10px; font-size: 20px; font-weight: 700; }
-  .outcome.hold, .outcome.reject { color: var(--fail); } .outcome.approve, .outcome.confirmed, .outcome.go { color: var(--pass); }
+  .outcome.bad { color: var(--fail); } .outcome.good { color: var(--pass); }
   .empty { color: var(--muted); }
+  table.cmp { border-collapse: collapse; margin: 6px 18px 4px; font-size: 16px; }
+  table.cmp th, table.cmp td { border: 1px solid var(--line); padding: 4px 12px; text-align: left; }
+  table.cmp th { background: var(--panel); font-weight: 600; }
+  table.cmp td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .cmpWrap { overflow-x: auto; }
 </style>
 </head>
 <body>
 <header>
   <h1>Case Viewer</h1>
   <select id="pick" aria-label="Case"></select>
-  <label class="file">Open case file…<input id="file" type="file" accept=".json,application/json"></label>
+  <label class="file">Open case file…<input id="file" type="file" accept=".json,application/json" multiple></label>
+  <label class="inline">Compare with <select id="pick2" aria-label="Second case"></select></label>
+  <label class="inline">Follow <input id="follow" type="search" placeholder="text or a record number" aria-label="Follow text or a record"></label>
   <span class="spacer"></span>
+  <button id="words" type="button" title="Switch between plain English and the agents' own terms">Show original terms</button>
   <button id="theme" type="button">Dark</button>
 </header>
-<div id="caseTitle"></div>
-<div id="caseNote"></div>
-<div id="stageWrap"><div id="stage"></div></div>
+<div id="stages"></div>
 <div id="legend">
   <span><b>Rounded box</b> an agent did something</span>
   <span><b>Double oval</b> a decision gate</span>
   <span><b>Red striped box</b> a hold or a refusal</span>
   <span><b>Dashed box</b> the simulated world, not an agent</span>
   <span><b>Arrow</b> a handoff between practices</span>
+  <span><b>Hover</b> over reworded text to see the original term</span>
 </div>
+<div id="followBar" hidden></div>
 <div id="bar">
   <button id="first" type="button" title="Home">⏮ Start</button>
   <button id="prev" type="button" title="Left arrow">◀ Back</button>
@@ -115,8 +140,106 @@ const LANES = [
 ];
 const KINDS = new Set(["action", "decision", "refusal", "world"]);
 const TAGS = { servicenow: "ServiceNow", code: "Code", ai: "AI" };
-const CELL = 84, LANE_H = 62, NAME_W = 138;
-let cases = [], current = null, step = 0;
+const RECORD = /\b(?:INC|PRB|CHG|KB)\d{3,}\b/g;
+const FOLLOWABLE = new Set(["description", "short description", "incident text"]);
+const CELL = 84, LANE_H = 62, NAME_W = 172;
+const NS = "http://www.w3.org/2000/svg";
+
+/* Plain-English wording. Case files carry the agents' own codes and ServiceNow's field values.
+   Each entry replaces one of them with words a newcomer can read. Longer codes come before shorter ones. */
+const GLOSSARY = [
+  // causes the agents can name
+  ["log_rotation_stopped", "log files were no longer cleared and filled the disk"],
+  ["archive_growth", "old data piled up until storage ran out"],
+  ["stale_feature_flag", "a setting was left on an old value"],
+  ["worker_not_restarted", "a background process was not restarted after an update"],
+  ["connection_pool_exhausted", "all database connections were in use"],
+  ["cache_not_cleared", "an out-of-date saved copy was still being served"],
+  ["weekend_batch_lock", "a weekend job blocked updates"],
+  ["checkout_saturation", "the store took on more buyers than it could handle"],
+  ["service_account_key_stale", "a scheduled job's sign-in details were out of date"],
+  // reasons a case is held
+  ["rca_unconfirmed", "the cause could not be confirmed"],
+  ["criterion_unreadable", "one of the checks could not be carried out"],
+  ["emergency_not_delegated", "agents are not allowed to approve emergency changes"],
+  ["high_risk_not_delegated", "agents are not allowed to approve high-risk changes"],
+  ["fix_failed_no_alternative", "the fix failed and there is no other fix to try"],
+  ["open_auto_approved_per_ci", "only one automatically approved change may be open on a component at a time"],
+  ["auto_approved_normal_per_service_per_7_days", "no more than two automatic approvals for one service in seven days"],
+  ["kill_switch_breaker", "Approvals are not switched off or paused"],
+  ["kill_switch", "automatic approvals are switched off"],
+  ["autonomy_cap", "the limit on automatic approvals was reached"],
+  ["breaker_open", "approvals are paused after a failed change"],
+  ["rollback_failed", "undoing the change did not work"],
+  ["rfc_incomplete", "the change request was missing information"],
+  // the eight approval checks
+  ["linked_problem", "Linked to a problem whose cause was confirmed"],
+  ["catalog_plans", "The plans match the approved fix exactly"],
+  ["risk_impact", "The risk is low enough for an agent to approve"],
+  ["plan_quality_failed_check", "plan quality checks failed"],
+  ["plan_quality", "The plans are complete and clear"],
+  ["conflict_freeze_lead", "No scheduling clash, no change freeze, and enough notice"],
+  ["open_priority", "No urgent incident is open on the service"],
+  ["autonomy_limits", "Within the limits on automatic approvals"],
+  // the four kinds of evidence for a cause
+  [/\bSignal a\b/g, "Clue in the incident notes"],
+  [/\bSignal b\b/g, "Same weekday, week after week"],
+  [/\bSignal c\b/g, "A change was made just before"],
+  [/\bSignal d\b/g, "Only this component is affected"],
+  [/\bFired: /g, "Evidence found: "],
+  // who acted
+  ["syn.svc.incident_agent", "the incident agent"],
+  ["syn.svc.problem_agent", "the problem agent"],
+  ["syn.svc.change_agents", "the change agents"],
+  ["syn.svc.change_authority", "the approving agent"],
+  // agent note prefixes
+  [/\[agent:[a-z_]+\]\s*/g, ""],
+  [/\bgo_no_go: (go|no-go) by go_no_go:/g, "Go or no-go decision: $1, because"],
+  ["go_no_go", "go or no-go decision"],
+  ["E2E-HISTORY", "Earlier incident"],
+  // record states, as ServiceNow numbers them
+  [/\bstate -5\b/g, "state New"], [/\bstate -4\b/g, "state Assess (first approval)"],
+  [/\bstate -3\b/g, "state Authorize (final approval)"], [/\bstate -2\b/g, "state Scheduled"],
+  [/\bstate -1\b/g, "state Implement"], [/\bstate 0\b/g, "state Review"],
+  [/\bstate 101\b/g, "state New"], [/\bstate 102\b/g, "state Assess"],
+  [/\bstate 103\b/g, "state Root cause analysis"], [/\bstate 104\b/g, "state Fix in progress"],
+  [/\bstate 106\b/g, "state Resolved"], [/\bstate 107\b/g, "state Closed"],
+  [/\bnot_required\b/g, "no longer needed"],
+  [/\bnot_measurable\b/g, "cannot be measured"],
+  // technical names for kinds of component
+  ["cmdb_ci_linux_server", "Linux server"], ["cmdb_ci_appl", "application"],
+  ["cmdb_ci_service", "business service"], ["cmdb_ci", "component"],
+  // abbreviations
+  [/\bCIs\b/g, "components"], [/\bCI\b/g, "component"],
+  [/\bCMDB\b/g, "inventory of components"],
+  [/\bRFC\b/g, "request for change"],
+  [/\bRCA\b/g, "root-cause analysis"],
+  [/\bCAB\b/g, "change approval board"],
+  [/\bP1 or P2\b/g, "urgent"], [/\bP1\b/g, "top-priority"], [/\bP2\b/g, "high-priority"],
+  [/\bPROD\b/g, "the live system"], [/\bSTAGE\b/g, "the staging system"],
+  [/\bSLA\b/g, "agreed response time"],
+  [/\bLLM\b/g, "AI model"],
+  [/\bu_caused_by\b/g, "caused-by-change link"],
+  [/\bsys_created_on\b/g, "time created"], [/\bsys_updated_by\b/g, "last changed by"],
+  [/\bopened_at\b/g, "time opened"], [/\bresolved_at\b/g, "time resolved"], [/\bclosed_at\b/g, "time closed"],
+];
+const SNAKE = /\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g;
+function plain(text) {
+  let out = String(text ?? "");
+  GLOSSARY.forEach(([from, to]) => {
+    out = typeof from === "string" ? out.split(from).join(to) : out.replace(from, to);
+  });
+  // Any code left over, such as some_new_reason, at least loses its underscores.
+  out = out.replace(SNAKE, (word) => word.replace(/_/g, " "));
+  // "hold <reason>" reads better as a sentence once the reason is in words.
+  return out.replace(/\bHold (?=[a-z])/g, "Held because ").replace(/\bhold (?=[a-z])/g, "held because ");
+}
+/* The wording to show: plain English unless the instructor asks for the original terms. */
+function say(text) { return view.plain ? plain(text) : String(text ?? ""); }
+
+let cases = [];
+// "a" is the case being stepped through. "b" is the optional comparison case, shown complete.
+const view = { a: null, b: null, step: 0, focus: "a", bSel: 0, query: "", plain: true };
 
 const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) {
@@ -137,128 +260,310 @@ function validate(data) {
   return data;
 }
 
-function show(data) {
-  current = validate(data);
-  step = 0;
-  $("caseTitle").textContent = current.title || current.case_id || "Case";
-  $("caseNote").textContent = current.note || "";
-  buildStage();
-  render();
+function name(data, i) { return say(data.title || data.case_id || `Case ${i + 1}`); }
+
+/* Every piece of text an event carries, for searching. */
+function texts(ev) {
+  const out = [ev.title || ""];
+  (ev.inputs || []).concat(ev.outputs || []).forEach((item) => out.push(item.label || "", item.value || ""));
+  if (ev.rule) {
+    out.push(ev.rule.name || "", ev.rule.outcome || "");
+    (ev.rule.checks || []).forEach((check) => out.push(check.name || "", check.detail || ""));
+  }
+  return out;
+}
+function matches(ev, query) {
+  if (!query) return false;
+  const needle = query.toLowerCase();
+  // Search the wording on screen and the original, so a code or its plain form both find the step.
+  return texts(ev).some((text) => String(text).toLowerCase().includes(needle) || plain(text).toLowerCase().includes(needle));
+}
+function records(items) {
+  const found = new Set();
+  (items || []).forEach((item) => (String(item.value || "").match(RECORD) || []).forEach((id) => found.add(id)));
+  return [...found];
+}
+function outcomeClass(text) {
+  const word = String(text).trim().split(/\s+/)[0].toLowerCase();
+  if (["hold", "held", "reject", "rejected", "no-go", "unconfirmed", "refused"].includes(word)) return "bad";
+  if (["approve", "approved", "confirmed", "go", "pass", "passed"].includes(word)) return "good";
+  return "";
+}
+function stats(data) {
+  const s = { steps: data.events.length, decisions: 0, refusals: 0, ai: 0, handoffs: 0, last: "" };
+  data.events.forEach((ev) => {
+    if (ev.kind === "decision") s.decisions++;
+    if (ev.kind === "refusal") s.refusals++;
+    if (ev.handoff_from) s.handoffs++;
+    const tagged = (ev.inputs || []).concat(ev.outputs || [], ev.rule ? [ev.rule] : [], (ev.rule && ev.rule.checks) || []);
+    s.ai += tagged.filter((item) => item.tag === "ai").length;
+  });
+  const end = data.events[data.events.length - 1];
+  s.last = say((end.rule && end.rule.outcome) ? `${end.title} (${end.rule.outcome})` : end.title);
+  return s;
 }
 
-function buildStage() {
-  const stage = $("stage");
-  stage.replaceChildren();
-  const count = current.events.length;
+function highlight(node, text, query) {
+  const value = say(text);
+  if (view.plain && value !== String(text ?? "")) node.title = `Original: ${text}`;
+  if (!query) { node.textContent = value; return; }
+  const lower = value.toLowerCase(), needle = query.toLowerCase();
+  let from = 0, at = lower.indexOf(needle);
+  if (at < 0) { node.textContent = value; return; }
+  while (at >= 0) {
+    node.append(document.createTextNode(value.slice(from, at)));
+    node.append(el("mark", null, value.slice(at, at + needle.length)));
+    from = at + needle.length;
+    at = lower.indexOf(needle, from);
+  }
+  node.append(document.createTextNode(value.slice(from)));
+}
+
+function buildStage(which) {
+  const data = view[which];
+  const wrap = el("div");
+  const head = el("div", "caseHead");
+  head.append(el("div", "caseTitle", (view.b ? (which === "a" ? "A · " : "B · ") : "") + name(data, 0)));
+  if (data.note) head.append(el("div", "caseNote", say(data.note)));
+  const s = stats(data);
+  const facts = el("div", "facts");
+  [["steps", s.steps], ["decisions", s.decisions], ["holds or refusals", s.refusals], ["handoffs", s.handoffs], ["items from the AI", s.ai]]
+    .forEach(([label, value]) => { const span = el("span"); span.append(el("b", null, value), ` ${label}`); facts.append(span); });
+  head.append(facts);
+  wrap.append(head);
+  if (Array.isArray(data.discrepancies) && data.discrepancies.length) {
+    const disc = el("details", "disc");
+    disc.append(el("summary", null, `${data.discrepancies.length} place(s) where a log and ServiceNow disagreed. ServiceNow is shown.`));
+    const list = el("ul");
+    data.discrepancies.forEach((line) => list.append(el("li", null, say(line))));
+    disc.append(list);
+    wrap.append(disc);
+  }
+  const scroller = el("div", "stageWrap");
+  const stage = el("div", "stage");
+  stage.dataset.which = which;
+  const count = data.events.length;
   LANES.forEach((lane) => {
     const row = el("div", "lane");
-    const name = el("div", "laneName", lane.name);
-    name.append(el("small", null, lane.sub));
-    name.style.color = `var(--${lane.id})`;
+    const label = el("div", "laneName", lane.name);
+    const users = [...new Set(data.events.filter((ev) => ev.lane === lane.id && ev.user).map((ev) => ev.user))];
+    label.append(el("small", null, users.length && !view.plain ? users.join(", ") : lane.sub));
+    label.style.color = `var(--${lane.id})`;
     const cells = el("div", "cells");
     for (let i = 0; i < count; i++) {
       const cell = el("div", "cell");
-      const ev = current.events[i];
+      const ev = data.events[i];
       if (ev.lane === lane.id) {
         const blk = el("button", `blk ${ev.kind}`, i + 1);
         blk.type = "button";
         blk.style.setProperty("--c", `var(--${lane.id})`);
         blk.dataset.i = i;
-        blk.title = ev.title || "";
-        blk.addEventListener("click", () => { step = i; render(); });
+        blk.title = say(ev.title || "");
+        blk.addEventListener("click", () => {
+          view.focus = which;
+          if (which === "a") view.step = i; else view.bSel = i;
+          render();
+        });
         cell.append(blk);
       }
       cells.append(cell);
     }
-    row.append(name, cells);
+    row.append(label, cells);
     stage.append(row);
   });
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.id = "arrows";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "arrows");
   svg.setAttribute("width", NAME_W + count * CELL);
   svg.setAttribute("height", LANES.length * LANE_H);
   stage.append(svg);
+  scroller.append(stage);
+  wrap.append(scroller);
+  return wrap;
 }
 
-function centre(i) {
-  const lane = LANES.findIndex((item) => item.id === current.events[i].lane);
+function build() {
+  const host = $("stages");
+  host.replaceChildren();
+  if (!view.a) { host.append(el("div", "caseHead", "Open a case file to begin.")); return; }
+  if (view.b) host.append(compareTable());
+  host.append(buildStage("a"));
+  if (view.b) host.append(buildStage("b"));
+  render();
+}
+
+function compareTable() {
+  const wrap = el("div", "cmpWrap");
+  const table = el("table", "cmp");
+  const head = el("tr");
+  ["", "Steps", "Decisions", "Holds or refusals", "Handoffs", "Items from the AI", "How it ended"].forEach((text) => head.append(el("th", null, text)));
+  table.append(head);
+  [["A", view.a], ["B", view.b]].forEach(([label, data]) => {
+    const s = stats(data);
+    const row = el("tr");
+    row.append(el("th", null, `${label} · ${name(data, 0)}`));
+    [s.steps, s.decisions, s.refusals, s.handoffs, s.ai].forEach((value) => row.append(el("td", "n", value)));
+    row.append(el("td", null, s.last));
+    table.append(row);
+  });
+  wrap.append(table);
+  return wrap;
+}
+
+function centre(data, i) {
+  const lane = LANES.findIndex((item) => item.id === data.events[i].lane);
   return { x: NAME_W + i * CELL + CELL / 2, y: lane * LANE_H + LANE_H / 2 };
 }
 
-function drawArrows() {
-  const svg = $("arrows");
+function drawArrows(stage, data, upto) {
+  const svg = stage.querySelector("svg.arrows");
   svg.replaceChildren();
-  const ns = "http://www.w3.org/2000/svg";
-  const defs = document.createElementNS(ns, "defs");
-  const marker = document.createElementNS(ns, "marker");
-  marker.setAttribute("id", "head"); marker.setAttribute("viewBox", "0 0 10 10");
+  const id = `head-${stage.dataset.which}`;
+  const defs = document.createElementNS(NS, "defs");
+  const marker = document.createElementNS(NS, "marker");
+  marker.setAttribute("id", id); marker.setAttribute("viewBox", "0 0 10 10");
   marker.setAttribute("refX", "9"); marker.setAttribute("refY", "5");
   marker.setAttribute("markerWidth", "7"); marker.setAttribute("markerHeight", "7");
   marker.setAttribute("orient", "auto-start-reverse");
-  const tip = document.createElementNS(ns, "path");
+  const tip = document.createElementNS(NS, "path");
   tip.setAttribute("d", "M0 0 L10 5 L0 10 z"); tip.setAttribute("fill", "currentColor");
   marker.append(tip); defs.append(marker); svg.append(defs);
   svg.style.color = getComputedStyle(document.documentElement).getPropertyValue("--muted");
-  current.events.forEach((ev, i) => {
-    if (i > step || ev.handoff_from === undefined || ev.handoff_from === null) return;
-    const from = current.events.findIndex((item) => item.id === ev.handoff_from);
-    if (from < 0 || from > step) return;
-    const a = centre(from), b = centre(i);
-    const dy = b.y > a.y ? 24 : -24;
-    const line = document.createElementNS(ns, "path");
-    line.setAttribute("d", `M${a.x} ${a.y + dy} C${a.x} ${b.y - dy}, ${b.x - 56} ${b.y}, ${b.x - 37} ${b.y}`);
+  data.events.forEach((ev, i) => {
+    if (i > upto || !ev.handoff_from) return;
+    const from = data.events.findIndex((item) => item.id === ev.handoff_from);
+    if (from < 0 || from > upto || from === i) return;
+    const a = centre(data, from), b = centre(data, i);
+    const line = document.createElementNS(NS, "path");
+    if (a.y === b.y) {
+      line.setAttribute("d", `M${a.x + 37} ${a.y} L${b.x - 37} ${b.y}`);
+    } else {
+      const dy = b.y > a.y ? 24 : -24;
+      line.setAttribute("d", `M${a.x} ${a.y + dy} C${a.x} ${b.y - dy}, ${b.x - 56} ${b.y}, ${b.x - 37} ${b.y}`);
+    }
     line.setAttribute("fill", "none"); line.setAttribute("stroke", "currentColor");
-    line.setAttribute("stroke-width", "2.5"); line.setAttribute("marker-end", "url(#head)");
+    line.setAttribute("stroke-width", "2.5"); line.setAttribute("marker-end", `url(#${id})`);
     svg.append(line);
   });
 }
 
+function follow(text) {
+  view.query = String(text || "").trim();
+  $("follow").value = view.query;
+  render();
+}
+
 function itemNode(item) {
   const node = el("div", "item");
-  const lab = el("div", "lab", item.label || "");
+  const lab = el("div", "lab", say(item.label || ""));
   if (item.tag && TAGS[item.tag]) lab.append(el("span", `tag ${item.tag}`, TAGS[item.tag]));
-  node.append(lab, el("div", "val", item.value ?? ""));
+  if (item.value && FOLLOWABLE.has(String(item.label || "").toLowerCase())) {
+    const link = el("button", "link", "follow this text");
+    link.type = "button";
+    link.addEventListener("click", () => follow(item.value));
+    lab.append(link);
+  }
+  const val = el("div", "val");
+  highlight(val, item.value, view.query);
+  node.append(lab, val);
   return node;
 }
 
-function column(title, build) {
+function column(title, fill) {
   const col = el("div", "col");
   col.append(el("h3", null, title));
-  build(col);
+  fill(col);
   if (col.children.length === 1) col.append(el("div", "empty", "Nothing recorded."));
   return col;
 }
 
-function render() {
-  const events = current.events;
-  document.querySelectorAll(".blk").forEach((blk) => {
-    const i = Number(blk.dataset.i);
-    blk.classList.toggle("future", i > step);
-    blk.classList.toggle("sel", i === step);
+function chipRow(label, ids) {
+  const row = document.createDocumentFragment();
+  if (!ids.length) return row;
+  row.append(el("span", null, label));
+  ids.forEach((id) => {
+    const chip = el("button", "chip", id);
+    chip.type = "button";
+    chip.title = `Follow ${id} through the case`;
+    chip.addEventListener("click", () => follow(id));
+    row.append(chip);
   });
-  drawArrows();
-  const ev = events[step];
+  return row;
+}
+
+function renderStage(which) {
+  const data = view[which];
+  const stage = document.querySelector(`.stage[data-which="${which}"]`);
+  if (!data || !stage) return;
+  const upto = which === "a" ? view.step : data.events.length - 1;
+  const selected = which === "a" ? view.step : view.bSel;
+  stage.querySelectorAll(".blk").forEach((blk) => {
+    const i = Number(blk.dataset.i);
+    const hit = matches(data.events[i], view.query);
+    blk.classList.toggle("future", i > upto);
+    blk.classList.toggle("sel", view.focus === which && i === selected);
+    blk.classList.toggle("hit", hit);
+    blk.classList.toggle("dim", Boolean(view.query) && !hit);
+  });
+  drawArrows(stage, data, upto);
+}
+
+function renderFollow() {
+  const bar = $("followBar");
+  if (!view.query) { bar.hidden = true; return; }
+  bar.hidden = false;
+  bar.replaceChildren();
+  const parts = [];
+  [["a", view.a], ["b", view.b]].forEach(([which, data]) => {
+    if (!data) return;
+    const hits = data.events.map((ev, i) => (matches(ev, view.query) ? i : -1)).filter((i) => i >= 0);
+    const lanes = [...new Set(hits.map((i) => LANES.find((lane) => lane.id === data.events[i].lane).name))];
+    const label = view.b ? `${which.toUpperCase()}: ` : "";
+    parts.push(hits.length
+      ? `${label}in ${hits.length} of ${data.events.length} steps (${hits.map((i) => i + 1).join(", ")}), lanes: ${lanes.join(", ")}; last seen at step ${hits[hits.length - 1] + 1}`
+      : `${label}not found in any step`);
+  });
+  const shown = view.query.length > 60 ? `${view.query.slice(0, 60)}…` : view.query;
+  bar.append(el("b", null, `Following "${shown}": `), parts.join("  ·  "), " ");
+  const clear = el("button", "link", "clear");
+  clear.type = "button";
+  clear.addEventListener("click", () => follow(""));
+  bar.append(clear);
+}
+
+function render() {
+  if (!view.a) return;
+  renderStage("a");
+  renderStage("b");
+  renderFollow();
+  const data = view[view.focus] || view.a;
+  const index = view.focus === "b" && view.b ? view.bSel : view.step;
+  const ev = data.events[index];
   const lane = LANES.find((item) => item.id === ev.lane);
-  $("stepLabel").textContent = `Step ${step + 1} of ${events.length}`;
-  $("prev").disabled = $("first").disabled = step === 0;
-  $("next").disabled = $("last").disabled = step === events.length - 1;
+  $("stepLabel").textContent = `Step ${view.step + 1} of ${view.a.events.length}`;
+  $("prev").disabled = $("first").disabled = view.step === 0;
+  $("next").disabled = $("last").disabled = view.step === view.a.events.length - 1;
+
   const card = $("card");
   card.replaceChildren();
-  const head = el("div", null, `${step + 1}. ${ev.title || ""}`);
+  const head = el("div");
   head.id = "cardHead";
   head.style.color = ev.kind === "refusal" ? "var(--fail)" : `var(--${lane.id})`;
+  highlight(head, `${view.b ? view.focus.toUpperCase() + " · " : ""}${index + 1}. ${ev.title || ""}`, view.query);
   const bits = [lane.name];
-  if (ev.user) bits.push(`acting as ${ev.user}`);
-  if (ev.when) bits.push(`simulated time ${ev.when}`);
+  if (ev.user) bits.push(view.plain && plain(ev.user) !== ev.user ? `done by ${plain(ev.user)}, signed in as ${ev.user}` : `signed in as ${ev.user}`);
+  if (ev.when) bits.push(`time recorded ${ev.when}`);
   const sub = el("div", null, bits.join(" · "));
   sub.id = "cardSub";
+  const chips = el("div", "chips");
+  chips.append(chipRow("Records read:", records(ev.inputs)), chipRow("Records written:", records(ev.outputs)));
   const cols = el("div", "cols");
   cols.append(
     column("What went in", (col) => (ev.inputs || []).forEach((item) => col.append(itemNode(item)))),
     column("What decided", (col) => {
       const rule = ev.rule;
       if (!rule) return;
-      const line = el("div", "rule", rule.name || "");
+      const line = el("div", "rule");
+      highlight(line, rule.name || "", view.query);
       if (rule.tag && TAGS[rule.tag]) line.append(el("span", `tag ${rule.tag}`, TAGS[rule.tag]));
       col.append(line);
       if (Array.isArray(rule.checks) && rule.checks.length) {
@@ -266,83 +571,126 @@ function render() {
         rule.checks.forEach((check) => {
           const row = el("div", "light");
           const state = check.result === "pass" ? "pass" : check.result === "fail" ? "fail" : "";
-          row.append(el("span", `lamp ${state}`), el("span", null, check.name || ""));
+          const label = el("span");
+          highlight(label, check.name || "", view.query);
+          row.append(el("span", `lamp ${state}`), label);
           if (check.tag && TAGS[check.tag]) row.append(el("span", `tag ${check.tag}`, TAGS[check.tag]));
-          if (check.detail) row.append(el("span", "res", check.detail));
+          const detail = el("span", "res");
+          const unknown = { none: "no evidence either way", unreadable: "could not be checked" }[check.result] || check.result || "";
+          highlight(detail, check.detail || (state ? "" : unknown), view.query);
+          row.append(detail);
           lights.append(row);
         });
         col.append(lights);
       }
-      if (rule.outcome) col.append(el("div", `outcome ${String(rule.outcome).split(" ")[0].toLowerCase()}`, `Outcome: ${rule.outcome}`));
+      if (rule.outcome) {
+        const out = el("div", `outcome ${outcomeClass(rule.outcome)}`);
+        highlight(out, `Outcome: ${rule.outcome}`, view.query);
+        col.append(out);
+      }
     }),
     column("What came out", (col) => (ev.outputs || []).forEach((item) => col.append(itemNode(item)))),
   );
-  card.append(head, sub, cols);
+  card.append(head, sub);
+  if (chips.childNodes.length) card.append(chips);
+  card.append(cols);
   const sel = document.querySelector(".blk.sel");
   if (sel) sel.scrollIntoView({ block: "nearest", inline: "center" });
 }
 
 function go(to) {
-  if (!current) return;
-  step = Math.max(0, Math.min(current.events.length - 1, to));
+  if (!view.a) return;
+  view.focus = "a";
+  view.step = Math.max(0, Math.min(view.a.events.length - 1, to));
   render();
 }
 
+function fillPickers() {
+  const pick = $("pick"), pick2 = $("pick2");
+  const a = cases.indexOf(view.a), b = cases.indexOf(view.b);
+  pick.replaceChildren();
+  pick2.replaceChildren();
+  const none = el("option", null, "nothing");
+  none.value = "-1";
+  pick2.append(none);
+  cases.forEach((item, i) => {
+    [pick, pick2].forEach((select) => {
+      const option = el("option", null, name(item, i));
+      option.value = i;
+      select.append(option);
+    });
+  });
+  pick.value = a;
+  pick2.value = b;
+}
+
+function show(index) {
+  view.a = cases[index];
+  view.step = 0;
+  view.focus = "a";
+  if (view.b === view.a) view.b = null;
+  fillPickers();
+  build();
+}
+
 $("first").addEventListener("click", () => go(0));
-$("prev").addEventListener("click", () => go(step - 1));
-$("next").addEventListener("click", () => go(step + 1));
-$("last").addEventListener("click", () => go(current.events.length - 1));
+$("prev").addEventListener("click", () => go(view.step - 1));
+$("next").addEventListener("click", () => go(view.step + 1));
+$("last").addEventListener("click", () => go(view.a.events.length - 1));
 document.addEventListener("keydown", (event) => {
-  if (event.target.tagName === "SELECT" || event.target.tagName === "INPUT") return;
-  if (event.key === "ArrowRight" || event.key === " ") { event.preventDefault(); go(step + 1); }
-  else if (event.key === "ArrowLeft") { event.preventDefault(); go(step - 1); }
+  if (["SELECT", "INPUT"].includes(event.target.tagName)) return;
+  if (event.key === "ArrowRight" || event.key === " ") { event.preventDefault(); go(view.step + 1); }
+  else if (event.key === "ArrowLeft") { event.preventDefault(); go(view.step - 1); }
   else if (event.key === "Home") { event.preventDefault(); go(0); }
-  else if (event.key === "End") { event.preventDefault(); go(current.events.length - 1); }
+  else if (event.key === "End") { event.preventDefault(); go(view.a.events.length - 1); }
 });
 $("theme").addEventListener("click", () => {
   const root = document.documentElement;
   const dark = root.dataset.theme === "dark";
   root.dataset.theme = dark ? "light" : "dark";
   $("theme").textContent = dark ? "Dark" : "Light";
-  if (current) render();
+  render();
 });
-$("pick").addEventListener("change", (event) => show(cases[Number(event.target.value)]));
-$("file").addEventListener("change", (event) => {
-  const file = event.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      const data = validate(JSON.parse(String(reader.result)));
-      cases.push(data);
-      fillPicker(cases.length - 1);
-      show(data);
-    } catch (error) {
-      alert(`This file could not be opened as a case.\n\n${error.message}`);
-    }
-  };
-  reader.readAsText(file);
+// Drop focus after a choice so the arrow keys step through the case again.
+$("words").addEventListener("click", () => {
+  view.plain = !view.plain;
+  $("words").textContent = view.plain ? "Show original terms" : "Show plain English";
+  fillPickers();
+  build();
+});
+$("pick").addEventListener("change", (event) => { event.target.blur(); show(Number(event.target.value)); });
+$("pick2").addEventListener("change", (event) => {
+  event.target.blur();
+  const index = Number(event.target.value);
+  view.b = index >= 0 && cases[index] !== view.a ? cases[index] : null;
+  view.bSel = 0;
+  view.focus = "a";
+  fillPickers();
+  build();
+});
+$("follow").addEventListener("input", (event) => { view.query = event.target.value.trim(); render(); });
+$("file").addEventListener("change", async (event) => {
+  const files = [...event.target.files];
   event.target.value = "";
+  event.target.blur();
+  let firstNew = -1;
+  const problems = [];
+  for (const file of files) {
+    try {
+      const data = validate(JSON.parse(await file.text()));
+      if (!data.title) data.title = file.name.replace(/\.json$/i, "");
+      cases.push(data);
+      if (firstNew < 0) firstNew = cases.length - 1;
+    } catch (error) {
+      problems.push(`${file.name}: ${error.message}`);
+    }
+  }
+  if (firstNew >= 0) show(firstNew);
+  if (problems.length) alert(`These files could not be opened as cases.\n\n${problems.join("\n")}`);
 });
 
-function fillPicker(selected) {
-  const pick = $("pick");
-  pick.replaceChildren();
-  cases.forEach((item, i) => {
-    const option = el("option", null, item.title || item.case_id || `Case ${i + 1}`);
-    option.value = i;
-    pick.append(option);
-  });
-  pick.value = selected;
-}
-
-try {
-  cases = JSON.parse($("samples").textContent).map(validate);
-} catch (error) {
-  cases = [];
-}
-if (cases.length) { fillPicker(0); show(cases[0]); }
-else { $("caseTitle").textContent = "Open a case file to begin."; }
+try { cases = JSON.parse($("samples").textContent).map(validate); } catch (error) { cases = []; }
+if (cases.length) show(0); else build();
 </script>
 </body>
 </html>
