@@ -195,7 +195,7 @@
         },
         {
           "label": "Similarity of descriptions",
-          "value": "cohesion and purity above the High thresholds",
+          "value": "The descriptions are about the same symptom, and most incidents on this component belong to the group",
           "tag": "code"
         }
       ],
